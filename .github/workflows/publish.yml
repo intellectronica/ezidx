@@ -20,7 +20,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
-          registry-url: "https://registry.npmjs.org"
       - run: npm ci
       - name: Verify release tag matches package.json version
         run: |
@@ -33,7 +32,6 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm run test:node
-      - name: Publish to npm
+      - name: Publish to npm (OIDC Trusted Publishing)
+        # Authenticates via GitHub Actions OIDC; npm attaches provenance automatically for public repos.
         run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
