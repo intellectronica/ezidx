@@ -1,7 +1,9 @@
 export {
   createGeminiClients,
   resolveGeminiApiKey,
+  resolveGeminiApiKeyWithSource,
   type GeminiClients,
+  type ResolvedGeminiApiKey,
 } from "./client.ts";
 export {
   computeEmbedKey,

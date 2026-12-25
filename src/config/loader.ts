@@ -126,6 +126,8 @@ export function buildStarterConfigYaml(): string {
     "",
     "gemini:",
     "  api_key_env: GEMINI_API_KEY",
+    "  # Or set directly (hardcoded or ${ENV_VAR} reference):",
+    "  # api_key: \"${GEMINI_API_KEY}\"",
     "  embedding:",
     "    model: gemini-embedding-2",
     "    dimensions: 1536",

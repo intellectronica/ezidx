@@ -12,7 +12,7 @@ import {
 } from "../config/loader.ts";
 import { COLLECTION_NAME_RE } from "../config/schema.ts";
 import { sniffMimeAndExt } from "../extract/mime.ts";
-import { createGeminiClients, resolveGeminiApiKey } from "../gemini/client.ts";
+import { createGeminiClients, resolveGeminiApiKeyWithSource } from "../gemini/client.ts";
 import { runCleanup } from "../index/cleanup.ts";
 import { embedPendingChunks } from "../index/embedder.ts";
 import { updateCollections } from "../index/updater.ts";
@@ -199,10 +199,10 @@ export async function runCli(argv: readonly string[]): Promise<void> {
       writeFileSync(loaded.configPath, buildStarterConfigYaml(), "utf8");
       process.stdout.write(`Created starter config at ${loaded.configPath}\n`);
     }
-    const key = resolveGeminiApiKey(loaded.config);
-    if (!key) {
+    const resolved = resolveGeminiApiKeyWithSource(loaded.config);
+    if (!resolved) {
       process.stderr.write(
-        `Warning: ${loaded.config.gemini.api_key_env} is not set. Export a Paid Tier Gemini API key before running \`gsi embed\` or \`gsi query\`.\n`,
+        `Warning: No Gemini API key found. Set gemini.api_key in ${loaded.configPath} (literal key or "\${ENV_VAR}") or export ${loaded.config.gemini.api_key_env} before running \`gsi embed\` or \`gsi query\`.\n`,
       );
     }
     process.stderr.write(
@@ -823,9 +823,9 @@ async function handleDoctor(
   process.stdout.write(`  Runtime:      ${runtimeLabel} (native Float16Array: ${hasF16 ? "yes" : "fallback LUT"})\n`);
   process.stdout.write(`  Config:       ${configPath} (${configExists ? "found" : "default — run `gsi init`"})\n`);
 
-  const apiKey = resolveGeminiApiKey(config);
-  if (apiKey) {
-    process.stdout.write(`  Gemini key:   OK (${config.gemini.api_key_env} set)\n`);
+  const resolvedKey = resolveGeminiApiKeyWithSource(config);
+  if (resolvedKey) {
+    process.stdout.write(`  Gemini key:   OK (${resolvedKey.source})\n`);
     // Quick read-only metadata check for all 3 configured models.
     for (const model of [
       config.gemini.embedding.model,
@@ -834,7 +834,7 @@ async function handleDoctor(
     ]) {
       try {
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`, {
-          headers: { "x-goog-api-key": apiKey },
+          headers: { "x-goog-api-key": resolvedKey.apiKey },
           signal: AbortSignal.timeout(8_000),
         });
         if (res.ok) {
@@ -850,7 +850,9 @@ async function handleDoctor(
     }
   } else {
     issues += 1;
-    process.stdout.write(`  Gemini key:   MISSING (${config.gemini.api_key_env} not set)\n`);
+    process.stdout.write(
+      `  Gemini key:   MISSING (set gemini.api_key in config or export ${config.gemini.api_key_env})\n`,
+    );
   }
 
   if (config.database.url) {

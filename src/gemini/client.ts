@@ -1,6 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
 import type { GsiConfig } from "../config/schema.ts";
-import { resolveEnvSecret } from "../config/loader.ts";
 
 export interface GeminiClients {
   readonly apiKey: string;
@@ -8,15 +7,49 @@ export interface GeminiClients {
   readonly v1beta: GoogleGenAI;
 }
 
+export interface ResolvedGeminiApiKey {
+  readonly apiKey: string;
+  readonly source: string;
+}
+
+const ENV_REF_RE = /^\$\{([A-Z_][A-Z0-9_]*)\}$|^\$([A-Z_][A-Z0-9_]*)$/;
+
+export function resolveGeminiApiKeyWithSource(config: GsiConfig): ResolvedGeminiApiKey | undefined {
+  const configured = config.gemini.api_key?.trim();
+  if (configured && configured.length > 0) {
+    const match = ENV_REF_RE.exec(configured);
+    if (match) {
+      const varName = match[1] ?? match[2]!;
+      const value = process.env[varName]?.trim();
+      return value && value.length > 0
+        ? { apiKey: value, source: `env ${varName} (via gemini.api_key)` }
+        : undefined;
+    }
+    return { apiKey: configured, source: "config.yaml (gemini.api_key)" };
+  }
+
+  const primary = process.env[config.gemini.api_key_env]?.trim();
+  if (primary && primary.length > 0) {
+    return { apiKey: primary, source: `env ${config.gemini.api_key_env}` };
+  }
+
+  const fallback = process.env.GOOGLE_API_KEY?.trim();
+  if (fallback && fallback.length > 0) {
+    return { apiKey: fallback, source: "env GOOGLE_API_KEY" };
+  }
+
+  return undefined;
+}
+
 export function resolveGeminiApiKey(config: GsiConfig): string | undefined {
-  return resolveEnvSecret(config.gemini.api_key_env, "GOOGLE_API_KEY");
+  return resolveGeminiApiKeyWithSource(config)?.apiKey;
 }
 
 export function createGeminiClients(config: GsiConfig): GeminiClients {
   const apiKey = resolveGeminiApiKey(config);
   if (!apiKey) {
     throw new Error(
-      `Missing Gemini API key. Set environment variable ${config.gemini.api_key_env} (or GOOGLE_API_KEY) and retry.`,
+      `Missing Gemini API key. Set gemini.api_key in config (literal key or "\${ENV_VAR}"), or export ${config.gemini.api_key_env} (or GOOGLE_API_KEY) and retry.`,
     );
   }
   // Dual clients: @google/genai >= 3.0 defaults to v1, while Decisions API requires v1beta

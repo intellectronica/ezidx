@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseConfigObject, loadConfig, expandHome } from "../src/config/index.ts";
+import { resolveGeminiApiKey, resolveGeminiApiKeyWithSource } from "../src/gemini/index.ts";
 
 describe("config schema and loader", () => {
   it("parses a minimal 5-line config with expected defaults", () => {
@@ -31,7 +32,7 @@ describe("config schema and loader", () => {
         parseConfigObject({
           gemini: { api_key_env: "AIzaSyFakeExampleKeyForValidationTest123" },
         }),
-      /never a literal Gemini API key/,
+      /Use gemini\.api_key for a literal key, or set gemini\.api_key_env/,
     );
     assert.throws(
       () =>
@@ -43,6 +44,61 @@ describe("config schema and loader", () => {
         }),
       /never a literal JWT token/,
     );
+  });
+
+  it("resolves gemini.api_key from a literal key or an env-var reference", () => {
+    const prevGemini = process.env.GEMINI_API_KEY;
+    const prevGoogle = process.env.GOOGLE_API_KEY;
+    const prevCustom = process.env.CUSTOM_GSI_KEY;
+    try {
+      process.env.GEMINI_API_KEY = "env-fallback-key";
+      process.env.GOOGLE_API_KEY = "google-fallback-key";
+      delete process.env.CUSTOM_GSI_KEY;
+
+      const literal = parseConfigObject({
+        gemini: { api_key: "AIzaSyFakeTestKey123" },
+      }).config;
+      assert.deepEqual(resolveGeminiApiKeyWithSource(literal), {
+        apiKey: "AIzaSyFakeTestKey123",
+        source: "config.yaml (gemini.api_key)",
+      });
+      assert.equal(resolveGeminiApiKey(literal), "AIzaSyFakeTestKey123");
+
+      const bracedRef = parseConfigObject({
+        gemini: { api_key: "${CUSTOM_GSI_KEY}" },
+      }).config;
+      assert.equal(resolveGeminiApiKeyWithSource(bracedRef), undefined);
+      assert.equal(resolveGeminiApiKey(bracedRef), undefined);
+
+      process.env.CUSTOM_GSI_KEY = "  custom-secret-value  ";
+      assert.deepEqual(resolveGeminiApiKeyWithSource(bracedRef), {
+        apiKey: "custom-secret-value",
+        source: "env CUSTOM_GSI_KEY (via gemini.api_key)",
+      });
+
+      const bareRef = parseConfigObject({
+        gemini: { api_key: "$CUSTOM_GSI_KEY" },
+      }).config;
+      assert.deepEqual(resolveGeminiApiKeyWithSource(bareRef), {
+        apiKey: "custom-secret-value",
+        source: "env CUSTOM_GSI_KEY (via gemini.api_key)",
+      });
+
+      const envNameOnly = parseConfigObject({
+        gemini: { api_key_env: "CUSTOM_GSI_KEY" },
+      }).config;
+      assert.deepEqual(resolveGeminiApiKeyWithSource(envNameOnly), {
+        apiKey: "custom-secret-value",
+        source: "env CUSTOM_GSI_KEY",
+      });
+    } finally {
+      if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevGemini;
+      if (prevGoogle === undefined) delete process.env.GOOGLE_API_KEY;
+      else process.env.GOOGLE_API_KEY = prevGoogle;
+      if (prevCustom === undefined) delete process.env.CUSTOM_GSI_KEY;
+      else process.env.CUSTOM_GSI_KEY = prevCustom;
+    }
   });
 
   it("loads YAML from an explicit path and warns on unknown top-level keys", () => {

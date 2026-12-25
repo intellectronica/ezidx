@@ -39,6 +39,11 @@ gsi similar "#a1b2c3"
 Override via `--config <path>` or `$GSI_CONFIG`. A minimal config requires only `collections:`:
 
 ```yaml
+gemini:
+  api_key_env: GEMINI_API_KEY         # Env var name (falls back to GOOGLE_API_KEY)
+  # Or set api_key directly (hardcoded key or ${ENV_VAR} / $ENV_VAR reference):
+  # api_key: "${GEMINI_API_KEY}"
+
 collections:
   notes:
     path: ~/repos/obsidian/intellectronica
@@ -59,7 +64,7 @@ collections:
     path: ~/notes
 ```
 
-> **Security & Privacy:** `gsi` rejects literal `AIza...` keys or JWT tokens placed into `*_env` fields. Use a **Paid Tier** Gemini API key for private notes and documents, as Free Tier inputs may be used by Google to improve its products.
+> **Security & Privacy:** `gemini.api_key` accepts either a literal key or an env-var reference (`"${GEMINI_API_KEY}"` / `"$GEMINI_API_KEY"`); avoid committing YAML configs that contain hardcoded keys. `gsi` continues to reject literal `AIza...` keys or JWT tokens in `*_env` fields. Use a **Paid Tier** Gemini API key for private notes and documents, as Free Tier inputs may be used by Google to improve its products.
 
 ---
 

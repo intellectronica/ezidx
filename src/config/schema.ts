@@ -23,7 +23,10 @@ function envVarNameSchema(fieldLabel: string): z.ZodString {
     if (val.startsWith("AIza")) {
       ctx.addIssue({
         code: "custom",
-        message: `${fieldLabel} must be an environment variable name (e.g. GEMINI_API_KEY), never a literal Gemini API key.`,
+        message:
+          fieldLabel === "gemini.api_key_env"
+            ? `Use gemini.api_key for a literal key, or set ${fieldLabel} to an environment variable name (e.g. GEMINI_API_KEY).`
+            : `${fieldLabel} must be an environment variable name (e.g. GEMINI_API_KEY), never a literal Gemini API key.`,
       });
       return;
     }
@@ -192,6 +195,7 @@ export interface LlmConfig {
 }
 
 export interface GeminiConfig {
+  api_key?: string | undefined;
   api_key_env: string;
   timeout_ms: number;
   max_retries: number;
@@ -248,6 +252,7 @@ export const GsiConfigSchema: z.ZodType<GsiConfig> = z.object({
   }),
   gemini: z
     .object({
+      api_key: z.string().min(1).optional(),
       api_key_env: envVarNameSchema("gemini.api_key_env").default("GEMINI_API_KEY"),
       timeout_ms: z.number().int().positive().max(300_000).default(30_000),
       max_retries: z.number().int().min(0).max(10).default(3),
