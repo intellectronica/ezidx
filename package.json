@@ -1,0 +1,71 @@
+{
+  "name": "@intellectronica/gsi",
+  "version": "0.0.1",
+  "description": "Gemini Search Index — hybrid semantic, BM25, and metadata search CLI and local MCP server powered by Gemini",
+  "type": "module",
+  "license": "MIT",
+  "author": "Eleanor Berger",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/intellectronica/gsi.git"
+  },
+  "bin": {
+    "gsi": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src tests",
+    "format": "oxfmt --write src tests",
+    "format:check": "oxfmt --check src tests",
+    "test": "node --test tests/**/*.test.ts",
+    "test:node": "node --test tests/**/*.test.ts",
+    "test:bun": "bun test tests/",
+    "prepublishOnly": "npm run build && npm run typecheck && npm run test:node"
+  },
+  "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
+    "@google/genai": "^3.12.0",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "csv-parse": "^7.0.3",
+    "defuddle": "^0.19.13",
+    "exifreader": "^4.58.0",
+    "fast-xml-parser": "^5.12.2",
+    "fflate": "^0.8.4",
+    "file-type": "^22.4.0",
+    "html-entities": "^2.6.0",
+    "image-size": "^2.4.0",
+    "linkedom": "^0.18.15",
+    "mrmime": "^2.0.1",
+    "picomatch": "^4.0.3",
+    "postal-mime": "^4.3.0",
+    "smol-toml": "^1.9.1",
+    "turndown": "^7.2.5",
+    "unpdf": "^3.1.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "@types/turndown": "^5.0.6",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "tsdown": "^0.23.12",
+    "typescript": "^7.1.2"
+  }
+}

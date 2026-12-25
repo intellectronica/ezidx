@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+.gsi-cache/
+.DS_Store
+*.tgz
+coverage/
