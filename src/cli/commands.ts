@@ -28,7 +28,7 @@ import {
   searchVector,
 } from "../search/pipeline.ts";
 import { acquireIndexingLock, CacheDb } from "../storage/cache-db.ts";
-import { getIndexFingerprint, openStorage } from "../storage/index.ts";
+import { getIndexFingerprint, inferTursoDialect, openStorage } from "../storage/index.ts";
 import { formatMetadataFacetsCli, formatSearchResponse, type OutputFormat } from "./formatters.ts";
 
 function printHelp(): void {
@@ -857,7 +857,9 @@ async function handleDoctor(
 
   if (config.database.url) {
     const token = resolveEnvSecret(config.database.auth_token_env ?? "TURSO_AUTH_TOKEN");
-    process.stdout.write(`  Database:     Turso HTTP (${config.database.url}, token=${token ? "set" : "missing"})\n`);
+    const dialect = inferTursoDialect(config.database.url);
+    const dialectLabel = dialect === "tursodb" ? "TursoDB" : "libSQL";
+    process.stdout.write(`  Database:     Turso HTTP / ${dialectLabel} (${config.database.url}, token=${token ? "set" : "missing"})\n`);
     try {
       const s = await openStorage(config, { readOnly: true });
       await s.query("SELECT 1 AS ok");

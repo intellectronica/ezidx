@@ -4,14 +4,28 @@ export const SCHEMA_VERSION = "1";
 
 export function buildCorpusSchemaStatements(
   meta: IndexFingerprint,
-  dialect: "sqlite" | "turso",
+  dialect: "sqlite" | "turso" | "libsql" | "tursodb",
 ): string[] {
-  const vecColumnDef =
-    dialect === "turso"
-      ? meta.vectorDtype === "f16"
-        ? `F16_BLOB(${meta.embedDims})`
-        : `F32_BLOB(${meta.embedDims})`
-      : "BLOB";
+  const isLibsql = dialect === "libsql" || dialect === "turso";
+  const isTursoDb = dialect === "tursodb";
+  const vecColumnDef = isLibsql
+    ? meta.vectorDtype === "f16"
+      ? `F16_BLOB(${meta.embedDims})`
+      : `F32_BLOB(${meta.embedDims})`
+    : "BLOB";
+
+  const ftsTableStmt = isTursoDb
+    ? `CREATE TABLE IF NOT EXISTS documents_fts (
+      rowid    INTEGER PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+      filepath TEXT NOT NULL,
+      title    TEXT NOT NULL,
+      aliases  TEXT NOT NULL,
+      body     TEXT NOT NULL
+    )`
+    : `CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
+      filepath, title, aliases, body,
+      tokenize='porter unicode61'
+    )`;
 
   const stmts = [
     `CREATE TABLE IF NOT EXISTS index_meta (
@@ -48,10 +62,7 @@ export function buildCorpusSchemaStatements(
     `CREATE INDEX IF NOT EXISTS idx_docs_col_active ON documents(collection, active)`,
     `CREATE INDEX IF NOT EXISTS idx_docs_docid      ON documents(docid, active)`,
     `CREATE INDEX IF NOT EXISTS idx_docs_modified   ON documents(modified_at)`,
-    `CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
-      filepath, title, aliases, body,
-      tokenize='porter unicode61'
-    )`,
+    ftsTableStmt,
     `CREATE TABLE IF NOT EXISTS chunks (
       id           INTEGER PRIMARY KEY AUTOINCREMENT,
       doc_id       INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
@@ -88,7 +99,7 @@ export function buildCorpusSchemaStatements(
     `CREATE INDEX IF NOT EXISTS idx_meta_doc  ON document_metadata(doc_id)`,
   ];
 
-  if (dialect === "turso") {
+  if (isLibsql) {
     stmts.push(
       `CREATE INDEX IF NOT EXISTS idx_chunk_vec ON chunk_embeddings(libsql_vector_idx(embedding, 'metric=cosine'))`,
     );

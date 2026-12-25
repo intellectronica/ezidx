@@ -38,6 +38,12 @@ export function parseConfigObject(raw: unknown, configDir?: string): { config: G
     throw new Error("Configuration root must be a YAML mapping (object).");
   }
   const input = isPlainObject(raw) ? raw : {};
+  const rawDb = isPlainObject(input.database) ? input.database : undefined;
+  const rawUrl = typeof rawDb?.url === "string" ? rawDb.url.trim() : undefined;
+  const rawGemini = isPlainObject(input.gemini) ? input.gemini : undefined;
+  const rawEmbedding = isPlainObject(rawGemini?.embedding) ? rawGemini.embedding : undefined;
+  const rawDtype = rawEmbedding?.dtype;
+
   for (const key of Object.keys(input)) {
     if (!KNOWN_TOP_KEYS.has(key)) {
       warnings.push(`Unknown top-level config key "${key}" (ignored).`);
@@ -51,6 +57,16 @@ export function parseConfigObject(raw: unknown, configDir?: string): { config: G
     throw new Error(`Invalid gsi configuration:\n${details}`);
   }
   const config = parsed.data;
+  if (rawUrl?.startsWith("turso://")) {
+    if (rawDtype === "f16") {
+      throw new Error(
+        'Invalid gsi configuration:\n  - gemini.embedding.dtype: TursoDB (turso://) requires embedding.dtype "f32" for native vector_distance_cos support.',
+      );
+    }
+    if (rawDtype === undefined) {
+      config.gemini.embedding.dtype = "f32";
+    }
+  }
   config.database.path = config.database.path
     ? resolveLocalPath(config.database.path, configDir)
     : getDefaultDbPath();
@@ -119,8 +135,8 @@ export function buildStarterConfigYaml(): string {
     "",
     "database:",
     `  path: ${getDefaultDbPath()}`,
-    "  # Or connect to remote hosted Turso:",
-    "  # url: libsql://your-db.turso.io",
+    "  # Or connect to remote hosted Turso (turso:// for TursoDB with dtype: f32, or libsql:// for legacy libSQL):",
+    "  # url: turso://your-db.turso.io",
     "  # auth_token_env: TURSO_AUTH_TOKEN",
     "  # read_only: false",
     "",

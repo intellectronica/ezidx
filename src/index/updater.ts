@@ -100,6 +100,17 @@ export async function updateCollections(
     const existingByPath = new Map(existingRows.map((r) => [r.path, r]));
     const seenPaths = new Set<string>();
     const scanStartMs = Date.now();
+    let hasAnyEmbeddings = false;
+    if (!opts.dryRun) {
+      try {
+        const embCheck = await storage.query<{ ok: number }>(
+          "SELECT 1 AS ok FROM chunk_embeddings LIMIT 1",
+        );
+        hasAnyEmbeddings = embCheck.length > 0;
+      } catch {
+        hasAnyEmbeddings = false;
+      }
+    }
 
     const effectiveFormats = resolveCollectionFormats(config.indexing.formats, colConfig.formats);
     const effectiveMeta = resolveCollectionMetadataConfig(config.indexing.metadata, colConfig.metadata);
@@ -241,76 +252,10 @@ export async function updateCollections(
         wordCount: extracted.wordCount,
       });
 
-      // Upsert content + document row first to get stable docId.
-      await storage.execute(
-        "INSERT OR IGNORE INTO content(text_hash, text_body, created_at) VALUES (?, ?, ?)",
-        [textHash, extracted.bodyText, nowIso],
-      );
-
-      let docId: number;
-      if (existing) {
-        docId = Number(existing.id);
-        await storage.execute(
-          `UPDATE documents
-           SET docid = ?, title = ?, aliases = ?, ext = ?, mime = ?, kind = ?,
-               size = ?, page_count = ?, word_count = ?, created_at = ?, modified_at = ?,
-               content_hash = ?, text_hash = ?, metadata_json = ?, active = 1, indexed_at = ?
-           WHERE id = ?`,
-          [
-            docid,
-            extracted.title,
-            aliasesStr,
-            extracted.ext,
-            extracted.mime,
-            extracted.kind,
-            file.size,
-            extracted.pageCount,
-            extracted.wordCount,
-            createdAt,
-            modifiedAt,
-            contentHash,
-            textHash,
-            metaJson,
-            nowIso,
-            docId,
-          ],
-        );
-        stats.updated += 1;
-      } else {
-        const res = await storage.execute(
-          `INSERT INTO documents(
-             collection, path, docid, title, aliases, ext, mime, kind,
-             size, page_count, word_count, created_at, modified_at,
-             content_hash, text_hash, metadata_json, active, indexed_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-          [
-            colName,
-            file.relPath,
-            docid,
-            extracted.title,
-            aliasesStr,
-            extracted.ext,
-            extracted.mime,
-            extracted.kind,
-            file.size,
-            extracted.pageCount,
-            extracted.wordCount,
-            createdAt,
-            modifiedAt,
-            contentHash,
-            textHash,
-            metaJson,
-            nowIso,
-          ],
-        );
-        docId = res.lastInsertRowid;
-        stats.added += 1;
-      }
-
-      // Preserve any existing chunk_embeddings by embed_key inside the same atomic batch!
+      // Preserve any existing chunk_embeddings by embed_key.
       const uniqueKeys = [...new Set(preparedChunks.map((c) => c.embedKey))];
       const existingEmbeds = new Map<string, Uint8Array>();
-      if (uniqueKeys.length > 0) {
+      if (hasAnyEmbeddings && uniqueKeys.length > 0) {
         const embRows = await storage.query<{ embed_key: string; embedding: Uint8Array }>(
           `SELECT embed_key, embedding FROM chunk_embeddings WHERE embed_key IN (${uniqueKeys.map(() => "?").join(", ")})`,
           uniqueKeys,
@@ -327,7 +272,83 @@ export async function updateCollections(
       const ftsAliases = normalizeCjkForFts(aliasesStr);
       const ftsBody = normalizeCjkForFts(extracted.ftsBodyText ?? extracted.bodyText);
 
-      const batchStmts: SqlStatement[] = [
+      const batchStmts: SqlStatement[] = [];
+      let docId: number;
+      if (existing) {
+        docId = Number(existing.id);
+        batchStmts.push(
+          {
+            sql: "INSERT OR IGNORE INTO content(text_hash, text_body, created_at) VALUES (?, ?, ?)",
+            params: [textHash, extracted.bodyText, nowIso],
+          },
+          {
+            sql: `UPDATE documents
+                  SET docid = ?, title = ?, aliases = ?, ext = ?, mime = ?, kind = ?,
+                      size = ?, page_count = ?, word_count = ?, created_at = ?, modified_at = ?,
+                      content_hash = ?, text_hash = ?, metadata_json = ?, active = 1, indexed_at = ?
+                  WHERE id = ?`,
+            params: [
+              docid,
+              extracted.title,
+              aliasesStr,
+              extracted.ext,
+              extracted.mime,
+              extracted.kind,
+              file.size,
+              extracted.pageCount,
+              extracted.wordCount,
+              createdAt,
+              modifiedAt,
+              contentHash,
+              textHash,
+              metaJson,
+              nowIso,
+              docId,
+            ],
+          },
+        );
+        stats.updated += 1;
+      } else {
+        const docResults = await storage.batch([
+          {
+            sql: "INSERT OR IGNORE INTO content(text_hash, text_body, created_at) VALUES (?, ?, ?)",
+            params: [textHash, extracted.bodyText, nowIso],
+          },
+          {
+            sql: `INSERT INTO documents(
+                    collection, path, docid, title, aliases, ext, mime, kind,
+                    size, page_count, word_count, created_at, modified_at,
+                    content_hash, text_hash, metadata_json, active, indexed_at
+                  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+            params: [
+              colName,
+              file.relPath,
+              docid,
+              extracted.title,
+              aliasesStr,
+              extracted.ext,
+              extracted.mime,
+              extracted.kind,
+              file.size,
+              extracted.pageCount,
+              extracted.wordCount,
+              createdAt,
+              modifiedAt,
+              contentHash,
+              textHash,
+              metaJson,
+              nowIso,
+            ],
+          },
+        ]);
+        docId = docResults[1]?.lastInsertRowid ?? 0;
+        if (!docId || docId <= 0) {
+          throw new Error(`Failed to obtain document rowid for ${colName}/${file.relPath}.`);
+        }
+        stats.added += 1;
+      }
+
+      batchStmts.push(
         { sql: "DELETE FROM documents_fts WHERE rowid = ?", params: [docId] },
         {
           sql: "INSERT INTO documents_fts(rowid, filepath, title, aliases, body) VALUES (?, ?, ?, ?, ?)",
@@ -335,7 +356,7 @@ export async function updateCollections(
         },
         { sql: "DELETE FROM document_metadata WHERE doc_id = ?", params: [docId] },
         { sql: "DELETE FROM chunks WHERE doc_id = ?", params: [docId] },
-      ];
+      );
 
       for (const m of metaEntries) {
         batchStmts.push({
@@ -345,14 +366,12 @@ export async function updateCollections(
         });
       }
 
-      await storage.batch(batchStmts);
-
-      // Insert chunks & carry over matching cached embeddings immediately.
+      const chunkStartIdx = batchStmts.length;
       for (const ch of preparedChunks) {
-        const chRes = await storage.execute(
-          `INSERT INTO chunks(doc_id, seq, embed_key, modality, locator_json, char_start, char_end, text_content)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
+        batchStmts.push({
+          sql: `INSERT INTO chunks(doc_id, seq, embed_key, modality, locator_json, char_start, char_end, text_content)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          params: [
             docId,
             ch.seq,
             ch.embedKey,
@@ -362,14 +381,25 @@ export async function updateCollections(
             ch.charEnd,
             ch.textContent,
           ],
-        );
+        });
+      }
+
+      const batchResults = await storage.batch(batchStmts);
+      const reuseStmts: SqlStatement[] = [];
+      for (let i = 0; i < preparedChunks.length; i++) {
+        const ch = preparedChunks[i]!;
         const reused = existingEmbeds.get(ch.embedKey);
-        if (reused) {
-          await storage.execute(
-            "INSERT OR REPLACE INTO chunk_embeddings(chunk_id, embed_key, embedding) VALUES (?, ?, ?)",
-            [chRes.lastInsertRowid, ch.embedKey, reused],
-          );
+        if (!reused) continue;
+        const chunkRowId = batchResults[chunkStartIdx + i]?.lastInsertRowid ?? 0;
+        if (chunkRowId > 0) {
+          reuseStmts.push({
+            sql: "INSERT OR REPLACE INTO chunk_embeddings(chunk_id, embed_key, embedding) VALUES (?, ?, ?)",
+            params: [chunkRowId, ch.embedKey, reused],
+          });
         }
+      }
+      if (reuseStmts.length > 0) {
+        await storage.batch(reuseStmts);
       }
 
       stats.chunksCreated += preparedChunks.length;

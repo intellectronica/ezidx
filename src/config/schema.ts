@@ -158,11 +158,11 @@ export const DatabaseSchema: z.ZodType<DatabaseConfig> = z
   })
   .superRefine((db, ctx) => {
     if (db.url !== undefined) {
-      if (!/^(libsql|https?):\/\//.test(db.url)) {
+      if (!/^(turso|libsql|https?):\/\//.test(db.url)) {
         ctx.addIssue({
           code: "custom",
           path: ["url"],
-          message: `database.url must start with libsql://, https://, or http://, got "${db.url}".`,
+          message: `database.url must start with turso://, libsql://, https://, or http://, got "${db.url}".`,
         });
       }
     }

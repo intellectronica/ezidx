@@ -44,6 +44,7 @@ export async function runCleanup(
     { sql: "DELETE FROM chunk_embeddings WHERE chunk_id NOT IN (SELECT id FROM chunks)" },
     { sql: "DELETE FROM chunks WHERE doc_id NOT IN (SELECT id FROM documents WHERE active = 1)" },
     { sql: "DELETE FROM document_metadata WHERE doc_id NOT IN (SELECT id FROM documents WHERE active = 1)" },
+    { sql: "DELETE FROM documents_fts WHERE rowid NOT IN (SELECT id FROM documents WHERE active = 1)" },
     { sql: "DELETE FROM documents WHERE active = 0" },
     { sql: "DELETE FROM content WHERE text_hash NOT IN (SELECT text_hash FROM documents)" },
   ]);

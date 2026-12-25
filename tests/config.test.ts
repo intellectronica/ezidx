@@ -101,6 +101,23 @@ describe("config schema and loader", () => {
     }
   });
 
+  it("accepts turso:// URLs, auto-defaults dtype to f32, and rejects explicit f16", () => {
+    const tursodb = parseConfigObject({
+      database: { url: "turso://example.turso.io" },
+    }).config;
+    assert.equal(tursodb.database.url, "turso://example.turso.io");
+    assert.equal(tursodb.gemini.embedding.dtype, "f32");
+
+    assert.throws(
+      () =>
+        parseConfigObject({
+          database: { url: "turso://example.turso.io" },
+          gemini: { embedding: { dtype: "f16" } },
+        }),
+      /TursoDB \(turso:\/\/\) requires embedding\.dtype "f32"/,
+    );
+  });
+
   it("loads YAML from an explicit path and warns on unknown top-level keys", () => {
     const dir = mkdtempSync(join(tmpdir(), "gsi-cfg-"));
     const cfgPath = join(dir, "config.yaml");

@@ -51,11 +51,11 @@ collections:
     path: ~/Documents/papers
 ```
 
-To use **remote hosted Turso** instead of a local SQLite file:
+To use **remote hosted Turso** instead of a local SQLite file (use `turso://` for new TursoDB databases, which automatically default to `dtype: f32`, or `libsql://` for legacy libSQL databases):
 
 ```yaml
 database:
-  url: libsql://your-db.turso.io
+  url: turso://your-db.turso.io
   auth_token_env: TURSO_AUTH_TOKEN   # env var name only — never paste literal tokens
   read_only: false                   # set true on secondary reader machines
 

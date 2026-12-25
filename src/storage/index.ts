@@ -1,5 +1,5 @@
 import type { GsiConfig } from "../config/schema.ts";
-import { resolveEnvSecret } from "../config/loader.ts";
+import { getCorpusId, resolveEnvSecret } from "../config/loader.ts";
 import { LocalSqliteAdapter } from "./local-sqlite.ts";
 import { TursoHttpAdapter } from "./turso-http.ts";
 import { SCHEMA_VERSION } from "./schema.ts";
@@ -24,9 +24,11 @@ export {
 } from "./local-sqlite.ts";
 export {
   fromHranaValue,
+  inferTursoDialect,
   normalizeTursoEndpoint,
   toHranaArg,
   TursoHttpAdapter,
+  type TursoDialect,
   type TursoHttpOptions,
 } from "./turso-http.ts";
 export {
@@ -84,6 +86,7 @@ export async function openStorage(
       authToken,
       readOnly,
       timeoutMs: config.gemini.timeout_ms,
+      corpusId: getCorpusId(config),
     });
   } else {
     adapter = await LocalSqliteAdapter.open(config.database.path, {
