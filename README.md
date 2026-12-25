@@ -107,10 +107,7 @@ gsi query "deployment" --filter '{"operator":"and","operands":[{"field":"ext","o
   "mcpServers": {
     "gsi": {
       "command": "gsi",
-      "args": ["mcp"],
-      "env": {
-        "GEMINI_API_KEY": "${GEMINI_API_KEY}"
-      }
+      "args": ["mcp"]
     }
   }
 }
