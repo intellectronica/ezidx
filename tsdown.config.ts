@@ -8,7 +8,11 @@ export default defineConfig([
     platform: "node",
     clean: true,
     dts: false,
-    external: ["bun:sqlite", "node:sqlite"],
+    fixedExtension: false,
+    deps: {
+      neverBundle: ["bun:sqlite", "node:sqlite"],
+    },
+    outExtensions: () => ({ js: ".js" }),
     banner: {
       js: "#!/usr/bin/env node",
     },
@@ -20,6 +24,10 @@ export default defineConfig([
     platform: "node",
     clean: false,
     dts: true,
-    external: ["bun:sqlite", "node:sqlite"],
+    fixedExtension: false,
+    deps: {
+      neverBundle: ["bun:sqlite", "node:sqlite"],
+    },
+    outExtensions: () => ({ js: ".js", dts: ".d.ts" }),
   },
 ]);

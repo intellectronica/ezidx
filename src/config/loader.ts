@@ -1,0 +1,213 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { GsiConfigSchema, type GsiConfig } from "./schema.ts";
+import { expandHome, getDefaultDbPath, resolveConfigPath, resolveLocalPath } from "./paths.ts";
+
+export interface LoadedConfig {
+  config: GsiConfig;
+  configPath: string;
+  exists: boolean;
+  warnings: string[];
+  corpusId: string;
+}
+
+const KNOWN_TOP_KEYS = new Set([
+  "database",
+  "gemini",
+  "indexing",
+  "search",
+  "collections",
+  "mcp",
+]);
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+export function getCorpusId(config: GsiConfig): string {
+  if (config.database.url) {
+    return `turso:${config.database.url.replace(/\/+$/, "")}`;
+  }
+  return `sqlite:${resolveLocalPath(config.database.path)}`;
+}
+
+export function parseConfigObject(raw: unknown, configDir?: string): { config: GsiConfig; warnings: string[] } {
+  const warnings: string[] = [];
+  if (raw !== null && raw !== undefined && !isPlainObject(raw)) {
+    throw new Error("Configuration root must be a YAML mapping (object).");
+  }
+  const input = isPlainObject(raw) ? raw : {};
+  for (const key of Object.keys(input)) {
+    if (!KNOWN_TOP_KEYS.has(key)) {
+      warnings.push(`Unknown top-level config key "${key}" (ignored).`);
+    }
+  }
+  const parsed = GsiConfigSchema.safeParse(input);
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `  - ${issue.path.join(".") || "(root)"}: ${issue.message}`)
+      .join("\n");
+    throw new Error(`Invalid gsi configuration:\n${details}`);
+  }
+  const config = parsed.data;
+  config.database.path = config.database.path
+    ? resolveLocalPath(config.database.path, configDir)
+    : getDefaultDbPath();
+  for (const col of Object.values(config.collections)) {
+    col.path = resolveLocalPath(col.path, configDir);
+  }
+  return { config, warnings };
+}
+
+export function loadConfig(explicitPath?: string): LoadedConfig {
+  const configPath = resolveConfigPath(explicitPath);
+  if (!existsSync(configPath)) {
+    const { config, warnings } = parseConfigObject({});
+    return {
+      config,
+      configPath,
+      exists: false,
+      warnings,
+      corpusId: getCorpusId(config),
+    };
+  }
+  const text = readFileSync(configPath, "utf8");
+  let raw: unknown;
+  try {
+    raw = parseYaml(text);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(`Failed to parse YAML config at ${configPath}: ${msg}`, { cause: err });
+  }
+  const { config, warnings } = parseConfigObject(raw, dirname(configPath));
+  return {
+    config,
+    configPath,
+    exists: true,
+    warnings,
+    corpusId: getCorpusId(config),
+  };
+}
+
+export function readRawConfigObject(configPath: string): Record<string, unknown> {
+  if (!existsSync(configPath)) return {};
+  const text = readFileSync(configPath, "utf8");
+  const raw: unknown = parseYaml(text);
+  if (raw === null || raw === undefined) return {};
+  if (!isPlainObject(raw)) {
+    throw new Error(`Config at ${configPath} must be a YAML mapping.`);
+  }
+  return raw;
+}
+
+export function writeRawConfigObject(configPath: string, data: Record<string, unknown>): void {
+  const dir = dirname(configPath);
+  mkdirSync(dir, { recursive: true });
+  const tmpPath = join(dir, `.config.${process.pid}.${Date.now()}.tmp`);
+  const content = stringifyYaml(data, { lineWidth: 100 });
+  writeFileSync(tmpPath, content, "utf8");
+  renameSync(tmpPath, configPath);
+}
+
+export function buildStarterConfigYaml(): string {
+  return [
+    "# gsi — Gemini Search Index configuration",
+    "# Docs: https://github.com/intellectronica/gsi",
+    "# Minimal config only needs `collections:`. Defaults use local SQLite, gemini-embedding-2 (1536d f16),",
+    "# gemini-decision-2 reranking, and sparing gemini-helium bare-query expansion (off on MCP).",
+    "",
+    "database:",
+    `  path: ${getDefaultDbPath()}`,
+    "  # Or connect to remote hosted Turso:",
+    "  # url: libsql://your-db.turso.io",
+    "  # auth_token_env: TURSO_AUTH_TOKEN",
+    "  # read_only: false",
+    "",
+    "gemini:",
+    "  api_key_env: GEMINI_API_KEY",
+    "  embedding:",
+    "    model: gemini-embedding-2",
+    "    dimensions: 1536",
+    "    dtype: f16",
+    "  reranker:",
+    "    enabled: true",
+    "    model: gemini-decision-2",
+    "    question_type: score",
+    "  llm:",
+    "    model: gemini-helium",
+    "    thinking_level: minimal",
+    "    query_expansion: auto",
+    "    vision_extract: never",
+    "",
+    "indexing:",
+    "  pdf_mode: text_first",
+    "",
+    "collections: {}",
+    "",
+  ].join("\n");
+}
+
+export function resolveContextForPath(
+  config: GsiConfig,
+  collectionName: string,
+  relPosixPath: string,
+): string | undefined {
+  const col = config.collections[collectionName];
+  if (!col) return undefined;
+  const parts: string[] = [];
+  if (col.context && col.context.trim().length > 0) {
+    parts.push(col.context.trim());
+  }
+  if (col.path_contexts) {
+    const matches = Object.entries(col.path_contexts)
+      .map(([prefix, text]) => [prefix.replace(/^\/+/, ""), text] as const)
+      .filter(([prefix]) => prefix.length === 0 || relPosixPath === prefix || relPosixPath.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`))
+      .sort(([a], [b]) => a.length - b.length);
+    for (const [, text] of matches) {
+      if (text.trim().length > 0) parts.push(text.trim());
+    }
+  }
+  return parts.length > 0 ? parts.join("\n\n") : undefined;
+}
+
+export function resolveEnvSecret(envVarName: string, fallbackEnvVar?: string): string | undefined {
+  const primary = process.env[envVarName];
+  if (primary && primary.trim().length > 0) return primary.trim();
+  if (fallbackEnvVar) {
+    const fallback = process.env[fallbackEnvVar];
+    if (fallback && fallback.trim().length > 0) return fallback.trim();
+  }
+  return undefined;
+}
+
+export function formatDisplayPath(absPath: string): string {
+  const home = expandHome("~");
+  if (absPath === home) return "~";
+  if (absPath.startsWith(`${home}/`)) return `~${absPath.slice(home.length)}`;
+  return absPath;
+}
+
+export function resolveCollectionFormats(
+  base: GsiConfig["indexing"]["formats"],
+  override?: GsiConfig["collections"][string]["formats"],
+): GsiConfig["indexing"]["formats"] {
+  if (!override) return { ...base };
+  const merged = { ...base };
+  for (const key of Object.keys(base) as Array<keyof typeof base>) {
+    const val = override[key];
+    if (val !== undefined) merged[key] = val;
+  }
+  return merged;
+}
+
+export function resolveCollectionMetadataConfig(
+  base: GsiConfig["indexing"]["metadata"],
+  override?: GsiConfig["collections"][string]["metadata"],
+): GsiConfig["indexing"]["metadata"] {
+  if (!override) return { ...base };
+  return {
+    frontmatter: override.frontmatter ?? base.frontmatter,
+    namespace_keys: override.namespace_keys ?? base.namespace_keys,
+  };
+}

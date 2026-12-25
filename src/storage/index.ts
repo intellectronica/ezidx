@@ -1,0 +1,98 @@
+import type { GsiConfig } from "../config/schema.ts";
+import { resolveEnvSecret } from "../config/loader.ts";
+import { LocalSqliteAdapter } from "./local-sqlite.ts";
+import { TursoHttpAdapter } from "./turso-http.ts";
+import { SCHEMA_VERSION } from "./schema.ts";
+import type { IndexFingerprint, StorageAdapter } from "./types.ts";
+
+export {
+  decodeF16LE,
+  decodeF32LE,
+  dotProductF16,
+  dotProductF32,
+  encodeF16LE,
+  encodeF32LE,
+  float32ToHalfBits,
+  getFloat16Lut,
+  l2Normalize,
+  vectorToJsonArray,
+} from "./f16.ts";
+export {
+  LocalSqliteAdapter,
+  openRawSqlite,
+  type RawSqliteDatabase,
+} from "./local-sqlite.ts";
+export {
+  fromHranaValue,
+  normalizeTursoEndpoint,
+  toHranaArg,
+  TursoHttpAdapter,
+  type TursoHttpOptions,
+} from "./turso-http.ts";
+export {
+  acquireIndexingLock,
+  CacheDb,
+  type LockHandle,
+  type RerankCacheEntry,
+  type SyncStateRow,
+  type UsageRollup,
+  type UsageSummary,
+} from "./cache-db.ts";
+export {
+  buildCorpusSchemaStatements,
+  CACHE_SCHEMA_STATEMENTS,
+  SCHEMA_VERSION,
+} from "./schema.ts";
+export type {
+  IndexFingerprint,
+  LexicalHit,
+  LexicalSearchOptions,
+  RunResult,
+  SqlStatement,
+  SqlValue,
+  StorageAdapter,
+  VectorHit,
+  VectorSearchOptions,
+} from "./types.ts";
+
+export function getIndexFingerprint(config: GsiConfig): IndexFingerprint {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    embedModel: config.gemini.embedding.model,
+    embedDims: config.gemini.embedding.dimensions,
+    vectorDtype: config.gemini.embedding.dtype,
+  };
+}
+
+export async function openStorage(
+  config: GsiConfig,
+  options: {
+    readOnly?: boolean | undefined;
+    enableVectorCache?: boolean | undefined;
+    initSchema?: boolean | undefined;
+  } = {},
+): Promise<StorageAdapter> {
+  const readOnly = Boolean(options.readOnly || config.database.read_only);
+  const fingerprint = getIndexFingerprint(config);
+  let adapter: StorageAdapter;
+  if (config.database.url) {
+    const authToken = config.database.auth_token_env
+      ? resolveEnvSecret(config.database.auth_token_env)
+      : resolveEnvSecret("TURSO_AUTH_TOKEN");
+    adapter = new TursoHttpAdapter({
+      url: config.database.url,
+      authToken,
+      readOnly,
+      timeoutMs: config.gemini.timeout_ms,
+    });
+  } else {
+    adapter = await LocalSqliteAdapter.open(config.database.path, {
+      readOnly,
+      enableVectorCache: options.enableVectorCache,
+    });
+  }
+  if (options.initSchema && !readOnly) {
+    await adapter.initSchema(fingerprint);
+  }
+  return adapter;
+}

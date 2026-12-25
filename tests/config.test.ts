@@ -1,0 +1,57 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseConfigObject, loadConfig, expandHome } from "../src/config/index.ts";
+
+describe("config schema and loader", () => {
+  it("parses a minimal 5-line config with expected defaults", () => {
+    const { config, warnings } = parseConfigObject({
+      collections: {
+        notes: { path: "~/notes" },
+      },
+    });
+    assert.equal(warnings.length, 0);
+    assert.equal(config.gemini.embedding.model, "gemini-embedding-2");
+    assert.equal(config.gemini.embedding.dimensions, 1536);
+    assert.equal(config.gemini.embedding.dtype, "f16");
+    assert.equal(config.gemini.reranker.model, "gemini-decision-2");
+    assert.equal(config.gemini.llm.model, "gemini-helium");
+    assert.equal(config.gemini.llm.thinking_level, "minimal");
+    assert.equal(config.gemini.llm.query_expansion, "auto");
+    assert.equal(config.gemini.llm.mcp_query_expansion, "never");
+    assert.equal(config.indexing.pdf_mode, "text_first");
+    assert.equal(config.collections.notes?.path, join(expandHome("~"), "notes"));
+  });
+
+  it("rejects literal Gemini API keys and Turso JWTs in *_env fields", () => {
+    assert.throws(
+      () =>
+        parseConfigObject({
+          gemini: { api_key_env: "AIzaSyFakeExampleKeyForValidationTest123" },
+        }),
+      /never a literal Gemini API key/,
+    );
+    assert.throws(
+      () =>
+        parseConfigObject({
+          database: {
+            url: "libsql://example.turso.io",
+            auth_token_env: "eyJhbGciOiJFZERTQSJ9.payload.sig",
+          },
+        }),
+      /never a literal JWT token/,
+    );
+  });
+
+  it("loads YAML from an explicit path and warns on unknown top-level keys", () => {
+    const dir = mkdtempSync(join(tmpdir(), "gsi-cfg-"));
+    const cfgPath = join(dir, "config.yaml");
+    writeFileSync(cfgPath, "extra_key: 1\ncollections:\n  docs:\n    path: ./sub\n", "utf8");
+    const loaded = loadConfig(cfgPath);
+    assert.equal(loaded.exists, true);
+    assert.equal(loaded.warnings.length, 1);
+    assert.equal(loaded.config.collections.docs?.path, join(dir, "sub"));
+  });
+});

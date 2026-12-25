@@ -1,3 +1,7 @@
-import { VERSION } from "../index.ts";
+import { runCli } from "./commands.ts";
 
-console.log(`gsi ${VERSION}`);
+runCli(process.argv.slice(2)).catch((err: unknown) => {
+  const msg = err instanceof Error ? err.message : String(err);
+  process.stderr.write(`Error: ${msg}\n`);
+  process.exitCode = 1;
+});
