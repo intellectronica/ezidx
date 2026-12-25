@@ -56,7 +56,9 @@ To use **remote hosted Turso** instead of a local SQLite file (use `turso://` fo
 ```yaml
 database:
   url: turso://your-db.turso.io
-  auth_token_env: TURSO_AUTH_TOKEN   # env var name only — never paste literal tokens
+  auth_token_env: TURSO_AUTH_TOKEN   # Env var name (or use auth_token below)
+  # Or set auth_token directly (hardcoded token or ${ENV_VAR} / $ENV_VAR reference):
+  # auth_token: "${TURSO_AUTH_TOKEN}"
   read_only: false                   # set true on secondary reader machines
 
 collections:
@@ -64,7 +66,7 @@ collections:
     path: ~/notes
 ```
 
-> **Security & Privacy:** `gemini.api_key` accepts either a literal key or an env-var reference (`"${GEMINI_API_KEY}"` / `"$GEMINI_API_KEY"`); avoid committing YAML configs that contain hardcoded keys. `gsi` continues to reject literal `AIza...` keys or JWT tokens in `*_env` fields. Use a **Paid Tier** Gemini API key for private notes and documents, as Free Tier inputs may be used by Google to improve its products.
+> **Security & Privacy:** `gemini.api_key` and `database.auth_token` accept either a literal secret or an env-var reference (`"${VAR}"` / `"$VAR"`); avoid committing YAML configs that contain hardcoded keys or tokens. `gsi` continues to reject literal `AIza...` keys or JWT tokens in `*_env` fields. Use a **Paid Tier** Gemini API key for private notes and documents, as Free Tier inputs may be used by Google to improve its products.
 
 ---
 

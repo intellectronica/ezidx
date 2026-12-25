@@ -138,6 +138,8 @@ export function buildStarterConfigYaml(): string {
     "  # Or connect to remote hosted Turso (turso:// for TursoDB with dtype: f32, or libsql:// for legacy libSQL):",
     "  # url: turso://your-db.turso.io",
     "  # auth_token_env: TURSO_AUTH_TOKEN",
+    '  # Or set auth_token directly (literal token or ${ENV_VAR} / $ENV_VAR reference):',
+    '  # auth_token: "${TURSO_AUTH_TOKEN}"',
     "  # read_only: false",
     "",
     "gemini:",

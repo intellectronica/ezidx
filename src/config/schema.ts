@@ -33,7 +33,10 @@ function envVarNameSchema(fieldLabel: string): z.ZodString {
     if (val.startsWith("eyJ") && val.includes(".")) {
       ctx.addIssue({
         code: "custom",
-        message: `${fieldLabel} must be an environment variable name (e.g. TURSO_AUTH_TOKEN), never a literal JWT token.`,
+        message:
+          fieldLabel === "database.auth_token_env"
+            ? `Use database.auth_token for a literal token, or set ${fieldLabel} to an environment variable name (e.g. TURSO_AUTH_TOKEN).`
+            : `${fieldLabel} must be an environment variable name (e.g. TURSO_AUTH_TOKEN), never a literal JWT token.`,
       });
       return;
     }
@@ -145,6 +148,7 @@ export const CollectionSchema: z.ZodType<CollectionConfig> = z.object({
 export interface DatabaseConfig {
   path: string;
   url?: string | undefined;
+  auth_token?: string | undefined;
   auth_token_env?: string | undefined;
   read_only: boolean;
 }
@@ -153,6 +157,7 @@ export const DatabaseSchema: z.ZodType<DatabaseConfig> = z
   .object({
     path: z.string().min(1).default(getDefaultDbPath()),
     url: z.string().min(1).optional(),
+    auth_token: z.string().min(1).optional(),
     auth_token_env: envVarNameSchema("database.auth_token_env").optional(),
     read_only: z.boolean().default(false),
   })

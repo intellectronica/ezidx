@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseConfigObject, loadConfig, expandHome } from "../src/config/index.ts";
 import { resolveGeminiApiKey, resolveGeminiApiKeyWithSource } from "../src/gemini/index.ts";
+import { resolveTursoAuthToken, resolveTursoAuthTokenWithSource } from "../src/storage/index.ts";
 
 describe("config schema and loader", () => {
   it("parses a minimal 5-line config with expected defaults", () => {
@@ -42,7 +43,7 @@ describe("config schema and loader", () => {
             auth_token_env: "eyJhbGciOiJFZERTQSJ9.payload.sig",
           },
         }),
-      /never a literal JWT token/,
+      /Use database\.auth_token for a literal token, or set database\.auth_token_env/,
     );
   });
 
@@ -98,6 +99,77 @@ describe("config schema and loader", () => {
       else process.env.GOOGLE_API_KEY = prevGoogle;
       if (prevCustom === undefined) delete process.env.CUSTOM_GSI_KEY;
       else process.env.CUSTOM_GSI_KEY = prevCustom;
+    }
+  });
+
+  it("resolves database.auth_token from a literal token or an env-var reference", () => {
+    const prevTurso = process.env.TURSO_AUTH_TOKEN;
+    const prevCustom = process.env.CUSTOM_TURSO_TOKEN;
+    try {
+      process.env.TURSO_AUTH_TOKEN = "default-turso-token";
+      delete process.env.CUSTOM_TURSO_TOKEN;
+
+      const literal = parseConfigObject({
+        database: {
+          url: "turso://example.turso.io",
+          auth_token: "eyJhbGciOiJFZERTQSJ9.payload.sig",
+        },
+      }).config;
+      assert.deepEqual(resolveTursoAuthTokenWithSource(literal), {
+        token: "eyJhbGciOiJFZERTQSJ9.payload.sig",
+        source: "config.yaml (database.auth_token)",
+      });
+      assert.equal(resolveTursoAuthToken(literal), "eyJhbGciOiJFZERTQSJ9.payload.sig");
+
+      const bracedRef = parseConfigObject({
+        database: {
+          url: "turso://example.turso.io",
+          auth_token: "${CUSTOM_TURSO_TOKEN}",
+        },
+      }).config;
+      assert.equal(resolveTursoAuthTokenWithSource(bracedRef), undefined);
+      assert.equal(resolveTursoAuthToken(bracedRef), undefined);
+
+      process.env.CUSTOM_TURSO_TOKEN = "  custom-turso-secret  ";
+      assert.deepEqual(resolveTursoAuthTokenWithSource(bracedRef), {
+        token: "custom-turso-secret",
+        source: "env CUSTOM_TURSO_TOKEN (via database.auth_token)",
+      });
+
+      const bareRef = parseConfigObject({
+        database: {
+          url: "turso://example.turso.io",
+          auth_token: "$CUSTOM_TURSO_TOKEN",
+        },
+      }).config;
+      assert.deepEqual(resolveTursoAuthTokenWithSource(bareRef), {
+        token: "custom-turso-secret",
+        source: "env CUSTOM_TURSO_TOKEN (via database.auth_token)",
+      });
+
+      const envNameOnly = parseConfigObject({
+        database: {
+          url: "turso://example.turso.io",
+          auth_token_env: "CUSTOM_TURSO_TOKEN",
+        },
+      }).config;
+      assert.deepEqual(resolveTursoAuthTokenWithSource(envNameOnly), {
+        token: "custom-turso-secret",
+        source: "env CUSTOM_TURSO_TOKEN",
+      });
+
+      const defaultEnv = parseConfigObject({
+        database: { url: "turso://example.turso.io" },
+      }).config;
+      assert.deepEqual(resolveTursoAuthTokenWithSource(defaultEnv), {
+        token: "default-turso-token",
+        source: "env TURSO_AUTH_TOKEN",
+      });
+    } finally {
+      if (prevTurso === undefined) delete process.env.TURSO_AUTH_TOKEN;
+      else process.env.TURSO_AUTH_TOKEN = prevTurso;
+      if (prevCustom === undefined) delete process.env.CUSTOM_TURSO_TOKEN;
+      else process.env.CUSTOM_TURSO_TOKEN = prevCustom;
     }
   });
 

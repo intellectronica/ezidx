@@ -57,6 +57,38 @@ export type {
   VectorSearchOptions,
 } from "./types.ts";
 
+export interface ResolvedTursoAuthToken {
+  readonly token: string;
+  readonly source: string;
+}
+
+const ENV_REF_RE = /^\$\{([A-Z_][A-Z0-9_]*)\}$|^\$([A-Z_][A-Z0-9_]*)$/;
+
+export function resolveTursoAuthTokenWithSource(
+  config: GsiConfig,
+): ResolvedTursoAuthToken | undefined {
+  const configured = config.database.auth_token?.trim();
+  if (configured && configured.length > 0) {
+    const match = ENV_REF_RE.exec(configured);
+    if (match) {
+      const varName = match[1] ?? match[2]!;
+      const value = process.env[varName]?.trim();
+      return value && value.length > 0
+        ? { token: value, source: `env ${varName} (via database.auth_token)` }
+        : undefined;
+    }
+    return { token: configured, source: "config.yaml (database.auth_token)" };
+  }
+
+  const envName = config.database.auth_token_env ?? "TURSO_AUTH_TOKEN";
+  const value = resolveEnvSecret(envName);
+  return value ? { token: value, source: `env ${envName}` } : undefined;
+}
+
+export function resolveTursoAuthToken(config: GsiConfig): string | undefined {
+  return resolveTursoAuthTokenWithSource(config)?.token;
+}
+
 export function getIndexFingerprint(config: GsiConfig): IndexFingerprint {
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -78,9 +110,7 @@ export async function openStorage(
   const fingerprint = getIndexFingerprint(config);
   let adapter: StorageAdapter;
   if (config.database.url) {
-    const authToken = config.database.auth_token_env
-      ? resolveEnvSecret(config.database.auth_token_env)
-      : resolveEnvSecret("TURSO_AUTH_TOKEN");
+    const authToken = resolveTursoAuthToken(config);
     adapter = new TursoHttpAdapter({
       url: config.database.url,
       authToken,
