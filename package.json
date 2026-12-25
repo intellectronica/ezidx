@@ -1,6 +1,6 @@
 {
   "name": "ezidx",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Easy Index — hybrid semantic, BM25, and metadata search CLI and local MCP server powered by Gemini",
   "type": "module",
   "license": "MIT",
