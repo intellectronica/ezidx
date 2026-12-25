@@ -1,11 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseConfigObject, loadConfig, expandHome } from "../src/config/index.ts";
 import { resolveGeminiApiKey, resolveGeminiApiKeyWithSource } from "../src/gemini/index.ts";
 import { resolveTursoAuthToken, resolveTursoAuthTokenWithSource } from "../src/storage/index.ts";
+import { VERSION } from "../src/version.ts";
+import { EZIDX_VERSION } from "../src/mcp/server.ts";
 
 describe("config schema and loader", () => {
   it("parses a minimal 5-line config with expected defaults", () => {
@@ -171,5 +173,13 @@ describe("config schema and loader", () => {
     assert.equal(loaded.exists, true);
     assert.equal(loaded.warnings.length, 1);
     assert.equal(loaded.config.collections.docs?.path, join(dir, "sub"));
+  });
+
+  it("keeps VERSION, EZIDX_VERSION, and package.json version in sync", () => {
+    const pkg = JSON.parse(readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8")) as {
+      version: string;
+    };
+    assert.equal(VERSION, pkg.version);
+    assert.equal(EZIDX_VERSION, pkg.version);
   });
 });

@@ -10,6 +10,18 @@ Runs natively on **Node.js 22.18+ (26 recommended)** and **Bun 1.5+** with **zer
 
 ---
 
+## Installation
+
+```bash
+npm install -g ezidx
+# or with Bun:
+bun add -g ezidx
+# or run without installing:
+npx ezidx --help
+```
+
+---
+
 ## Quick Start
 
 ```bash
@@ -44,7 +56,7 @@ gemini:
 
 collections:
   notes:
-    path: ~/repos/obsidian/intellectronica
+    path: ~/notes
   papers:
     path: ~/Documents/papers
 ```
@@ -122,6 +134,10 @@ npm run test:node   # Node.js 26+ (tests node:sqlite)
 npm run test:bun    # Bun 1.5+ (tests bun:sqlite)
 npm pack --dry-run
 ```
+
+## Contributing
+
+Issues are welcome for bug reports, feature suggestions, and questions. Pull requests are not accepted — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 

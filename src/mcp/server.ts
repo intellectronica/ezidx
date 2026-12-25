@@ -22,8 +22,9 @@ import {
 import { CacheDb } from "../storage/cache-db.ts";
 import { openStorage } from "../storage/index.ts";
 import type { StorageAdapter } from "../storage/types.ts";
+import { VERSION } from "../version.ts";
 
-export const EZIDX_VERSION: string = "0.0.1";
+export const EZIDX_VERSION: string = VERSION;
 
 const READ_ONLY_ANNOTATIONS = {
   readOnlyHint: true,
