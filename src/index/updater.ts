@@ -4,7 +4,7 @@ import {
   resolveCollectionFormats,
   resolveCollectionMetadataConfig,
 } from "../config/loader.ts";
-import type { GsiConfig } from "../config/schema.ts";
+import type { EzidxConfig } from "../config/schema.ts";
 import { prepareDocumentChunks } from "../chunk/chunker.ts";
 import { extractFile } from "../extract/index.ts";
 import type { GeminiClients } from "../gemini/client.ts";
@@ -49,7 +49,7 @@ function toIsoOrNull(ms: number): string | null {
 }
 
 export async function updateCollections(
-  config: GsiConfig,
+  config: EzidxConfig,
   storage: StorageAdapter,
   opts: UpdateOptions = {},
 ): Promise<UpdateCollectionStats[]> {

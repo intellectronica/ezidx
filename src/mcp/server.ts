@@ -2,7 +2,7 @@ import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { loadConfig } from "../config/loader.ts";
-import type { GsiConfig } from "../config/schema.ts";
+import type { EzidxConfig } from "../config/schema.ts";
 import { createGeminiClients } from "../gemini/client.ts";
 import { validateFilterAst, validateMatchAst } from "../metadata/ast.ts";
 import { listMetadataFacets } from "../metadata/facet.ts";
@@ -23,7 +23,7 @@ import { CacheDb } from "../storage/cache-db.ts";
 import { openStorage } from "../storage/index.ts";
 import type { StorageAdapter } from "../storage/types.ts";
 
-export const GSI_VERSION: string = "0.0.1";
+export const EZIDX_VERSION: string = "0.0.1";
 
 const READ_ONLY_ANNOTATIONS = {
   readOnlyHint: true,
@@ -33,7 +33,7 @@ const READ_ONLY_ANNOTATIONS = {
 } as const;
 
 export interface McpRuntimeContext {
-  config: GsiConfig;
+  config: EzidxConfig;
   storage: StorageAdapter;
   cacheDb?: CacheDb | undefined;
 }
@@ -83,29 +83,29 @@ async function buildInstructions(ctx: McpRuntimeContext): Promise<string> {
   const colNames = Object.keys(ctx.config.collections);
 
   const lines = [
-    `GSI searches ${totalDocs} indexed documents (Markdown, text, PDF, images, HTML, Office) via hybrid BM25, Gemini embeddings (${ctx.config.gemini.embedding.model}), and ${ctx.config.gemini.reranker.model} reranking.`,
+    `Easy Index searches ${totalDocs} indexed documents (Markdown, text, PDF, images, HTML, Office) via hybrid BM25, Gemini embeddings (${ctx.config.gemini.embedding.model}), and ${ctx.config.gemini.reranker.model} reranking.`,
   ];
   if (colNames.length > 0) {
     lines.push(`Collections: ${colNames.join(", ")}.`);
   }
   if (pending > 0) {
-    lines.push(`Note: ${pending} chunk(s) are pending embedding (run \`gsi embed\` on the CLI).`);
+    lines.push(`Note: ${pending} chunk(s) are pending embedding (run \`ezidx embed\` on the CLI).`);
   }
   lines.push(
     "",
     "Workflow:",
     "1. Prefer structured `query` with `intent` (what to find AND avoid) plus targeted `lex`, `vec`, and optional `hyde` sub-queries.",
     "2. Use `search` (zero API calls, offline) for exact terms, titles, or pure metadata lookups (`query: \"\"` + `filter`).",
-    "3. Use `vsearch` for semantic recall or `similarTo` (`#docid` or `gsi://` URI) for nearest-neighbour search.",
+    "3. Use `vsearch` for semantic recall or `similarTo` (`#docid` or `ezidx://` URI) for nearest-neighbour search.",
     "4. Never filter blind: call `metadata` first to inspect keys, types, coverage, and ranges before constructing a `filter` AST.",
     "5. Always retrieve full passages with `get` or `multi_get` before making factual claims, citing `#docid` and line numbers.",
   );
   return lines.join("\n");
 }
 
-export function createGsiMcpServer(ctx: McpRuntimeContext, instructions: string): McpServer {
+export function createEzidxMcpServer(ctx: McpRuntimeContext, instructions: string): McpServer {
   const server = new McpServer(
-    { name: "gsi", version: GSI_VERSION },
+    { name: "ezidx", version: EZIDX_VERSION },
     {
       instructions,
       capabilities: {
@@ -240,11 +240,11 @@ export function createGsiMcpServer(ctx: McpRuntimeContext, instructions: string)
     {
       title: "Vector Search",
       description:
-        "Semantic vector search across unified multimodal embeddings (text, PDF, images). Pass `similarTo` (`#docid` or `gsi://collection/path`) to find similar indexed documents offline.",
+        "Semantic vector search across unified multimodal embeddings (text, PDF, images). Pass `similarTo` (`#docid` or `ezidx://collection/path`) to find similar indexed documents offline.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         query: z.string().optional(),
-        similarTo: z.string().optional().describe("Existing #docid or gsi:// URI to search by similarity (0 API calls)."),
+        similarTo: z.string().optional().describe("Existing #docid or ezidx:// URI to search by similarity (0 API calls)."),
         collections: z.array(z.string()).optional(),
         filter: z.record(z.string(), z.unknown()).optional(),
         limit: z.number().int().min(1).max(50).optional(),
@@ -297,7 +297,7 @@ export function createGsiMcpServer(ctx: McpRuntimeContext, instructions: string)
     {
       title: "Get Document",
       description:
-        "Retrieve a document by `#docid`, `gsi://collection/path`, or relative path. Supports `:from` and `:from:count` suffixes. Line numbers are enabled by default.",
+        "Retrieve a document by `#docid`, `ezidx://collection/path`, or relative path. Supports `:from` and `:from:count` suffixes. Line numbers are enabled by default.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         path: z.string().min(1),
@@ -351,7 +351,7 @@ export function createGsiMcpServer(ctx: McpRuntimeContext, instructions: string)
     {
       title: "Multi-Get Documents",
       description:
-        "Retrieve multiple documents by glob pattern or comma-separated `#docid` / `gsi://` list within a total byte budget.",
+        "Retrieve multiple documents by glob pattern or comma-separated `#docid` / `ezidx://` list within a total byte budget.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         pattern: z.string().min(1),
@@ -480,7 +480,7 @@ export function createGsiMcpServer(ctx: McpRuntimeContext, instructions: string)
       `);
       const usage = ctx.cacheDb?.getUsageRollup();
       const statusObj = {
-        version: GSI_VERSION,
+        version: EZIDX_VERSION,
         database: { driver: ctx.storage.driver, readOnly: ctx.storage.readOnly },
         models: {
           embedding: `${ctx.config.gemini.embedding.model} (${ctx.config.gemini.embedding.dimensions}d ${ctx.config.gemini.embedding.dtype})`,
@@ -498,7 +498,7 @@ export function createGsiMcpServer(ctx: McpRuntimeContext, instructions: string)
         ...(usage ? { usage } : {}),
       };
       const lines = [
-        `GSI ${GSI_VERSION} (${ctx.storage.driver})`,
+        `Easy Index (ezidx) ${EZIDX_VERSION} (${ctx.storage.driver})`,
         `Models: ${statusObj.models.embedding}, reranker=${statusObj.models.reranker}, llm=${statusObj.models.llm}`,
         ...statusObj.collections.map(
           (c) => `- ${c.name}: ${c.docCount} docs, ${c.embeddedChunks}/${c.chunkCount} embedded chunks`,
@@ -511,18 +511,18 @@ export function createGsiMcpServer(ctx: McpRuntimeContext, instructions: string)
     },
   );
 
-  // Resource template: gsi://{collection}/{+path}
+  // Resource template: ezidx://{collection}/{+path}
   server.registerResource(
     "document",
-    new ResourceTemplate("gsi://{collection}/{+path}", { list: undefined }),
+    new ResourceTemplate("ezidx://{collection}/{+path}", { list: undefined }),
     {
-      description: "Read an indexed GSI document (text/Markdown or bounded image blob).",
+      description: "Read an indexed Easy Index document (text/Markdown or bounded image blob).",
       mimeType: "text/markdown",
     },
     async (uri) => {
       const parsed = parseVirtualUri(uri.href);
       if (!parsed) {
-        throw new Error(`Invalid GSI resource URI: ${uri.href}`);
+        throw new Error(`Invalid Easy Index resource URI: ${uri.href}`);
       }
       const doc = await getDocumentSlice(ctx.config, ctx.storage, uri.href, {
         lineNumbers: false,
@@ -570,10 +570,10 @@ export async function runMcpStdioServer(configPath?: string): Promise<void> {
   const ctx: McpRuntimeContext = { config: loaded.config, storage, cacheDb };
   const instructions = await buildInstructions(ctx);
 
-  const handle = serveStdio(() => createGsiMcpServer(ctx, instructions), {
+  const handle = serveStdio(() => createEzidxMcpServer(ctx, instructions), {
     legacy: "serve",
     onerror: (err) => {
-      process.stderr.write(`[gsi mcp] ${err.message}\n`);
+      process.stderr.write(`[ezidx mcp] ${err.message}\n`);
     },
   });
 

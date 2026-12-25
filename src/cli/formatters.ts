@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
-import type { GsiConfig } from "../config/schema.ts";
+import type { EzidxConfig } from "../config/schema.ts";
 import type { MetadataFacetResult } from "../metadata/facet.ts";
 import type { SearchExplain, SearchResponse, SearchResultItem } from "../search/pipeline.ts";
 
@@ -29,7 +29,7 @@ function xmlEscape(val: string): string {
 }
 
 export function resolveDisplayPath(
-  config: GsiConfig,
+  config: EzidxConfig,
   item: { collection: string; path: string; uri: string; docid: string },
   fullPath: boolean,
 ): { display: string; includeDocid: boolean } {
@@ -51,7 +51,7 @@ export function resolveDisplayPath(
 }
 
 export function formatSearchResponse(
-  config: GsiConfig,
+  config: EzidxConfig,
   res: SearchResponse,
   opts: { format: OutputFormat; fullPath?: boolean | undefined; explain?: boolean | undefined },
 ): string {
@@ -163,7 +163,7 @@ export function formatSearchResponse(
   return blocks.join("\n\n");
 }
 
-function formatSingleCliResult(config: GsiConfig, r: SearchResultItem, fullPath: boolean): string {
+function formatSingleCliResult(config: EzidxConfig, r: SearchResultItem, fullPath: boolean): string {
   const p = resolveDisplayPath(config, r, fullPath);
   const pct = Math.round(r.score * 100);
   const scoreColor = pct >= 70 ? "32" : pct >= 40 ? "33" : "2";

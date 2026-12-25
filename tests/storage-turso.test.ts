@@ -381,7 +381,7 @@ describe("Turso Hrana v2 HTTP adapter", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const addr = server.address();
     const port = typeof addr === "object" && addr ? addr.port : 0;
-    const ftsCacheDir = mkdtempSync(join(tmpdir(), "gsi-tursodb-fts-"));
+    const ftsCacheDir = mkdtempSync(join(tmpdir(), "ezidx-tursodb-fts-"));
 
     try {
       const adapter = new TursoHttpAdapter({

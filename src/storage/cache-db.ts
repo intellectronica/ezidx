@@ -408,13 +408,13 @@ export function acquireIndexingLock(corpusId: string, cacheDir?: string): LockHa
         const parsed = JSON.parse(raw) as { pid?: number };
         if (typeof parsed.pid === "number" && isProcessAlive(parsed.pid)) {
           throw new Error(
-            `Another gsi indexing process (PID ${parsed.pid}) holds lock ${lockPath}.`,
+            `Another ezidx indexing process (PID ${parsed.pid}) holds lock ${lockPath}.`,
           );
         }
         // Stale lock from exited process — replace atomically.
         unlinkSync(lockPath);
       } catch (inner) {
-        if (inner instanceof Error && inner.message.startsWith("Another gsi indexing process")) {
+        if (inner instanceof Error && inner.message.startsWith("Another ezidx indexing process")) {
           throw inner;
         }
         try {

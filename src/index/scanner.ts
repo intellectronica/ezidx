@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import picomatch from "picomatch";
-import type { CollectionConfig, GsiConfig } from "../config/schema.ts";
+import type { CollectionConfig, EzidxConfig } from "../config/schema.ts";
 
 export interface ScannedFile {
   collection: string;
@@ -45,7 +45,7 @@ export function isPathInsideDir(targetPath: string, rootDir: string): boolean {
 export function scanCollectionFiles(
   collectionName: string,
   colConfig: CollectionConfig,
-  globalConfig: GsiConfig,
+  globalConfig: EzidxConfig,
 ): { files: ScannedFile[]; warnings: string[] } {
   const warnings: string[] = [];
   const rootDir = colConfig.path;
@@ -69,7 +69,7 @@ export function scanCollectionFiles(
   if (globalConfig.indexing.respect_gitignore) {
     ignorePatterns.push(...loadIgnoreFilePatterns(realRoot, ".gitignore"));
   }
-  ignorePatterns.push(...loadIgnoreFilePatterns(realRoot, ".gsiignore"));
+  ignorePatterns.push(...loadIgnoreFilePatterns(realRoot, ".ezidxignore"));
 
   const isIgnored = picomatch(ignorePatterns, { dot: true });
   const hasInclude = Boolean(colConfig.include && colConfig.include.length > 0);

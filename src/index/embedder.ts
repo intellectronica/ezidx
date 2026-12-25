@@ -4,7 +4,7 @@ import {
   resolveCollectionFormats,
   resolveCollectionMetadataConfig,
 } from "../config/loader.ts";
-import type { GsiConfig } from "../config/schema.ts";
+import type { EzidxConfig } from "../config/schema.ts";
 import { prepareDocumentChunks, type PreparedChunk } from "../chunk/chunker.ts";
 import { extractFile } from "../extract/index.ts";
 import type { GeminiClients } from "../gemini/client.ts";
@@ -26,7 +26,7 @@ export interface EmbedRunStats {
 }
 
 export async function embedPendingChunks(
-  config: GsiConfig,
+  config: EzidxConfig,
   storage: StorageAdapter,
   opts: {
     collections?: readonly string[] | undefined;

@@ -51,7 +51,7 @@ describe("FTS5 sanitizer, RRF, structured queries, and Decision 2 reranker", () 
   });
 
   it("uses inverted polarity, per-candidate cache hits, and bisects on HTTP 200 prompt_feedback safety block", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "gsi-rerank-"));
+    const dir = mkdtempSync(join(tmpdir(), "ezidx-rerank-"));
     const cacheDb = await CacheDb.open("rerank-test", { cacheDir: dir });
     const calls: number[] = [];
 
@@ -80,9 +80,9 @@ describe("FTS5 sanitizer, RRF, structured queries, and Decision 2 reranker", () 
     };
 
     const candidates = [
-      { docId: 1, embedKey: "ek1", virtualPath: "gsi://n/1.md", collection: "n", modality: "text" as const, passage: "GOOD_DOC metrics" },
-      { docId: 2, embedKey: "ek2", virtualPath: "gsi://n/2.md", collection: "n", modality: "text" as const, passage: "UNSAFE_DOC trigger" },
-      { docId: 3, embedKey: "ek3", virtualPath: "gsi://n/3.md", collection: "n", modality: "text" as const, passage: "OTHER_DOC text" },
+      { docId: 1, embedKey: "ek1", virtualPath: "ezidx://n/1.md", collection: "n", modality: "text" as const, passage: "GOOD_DOC metrics" },
+      { docId: 2, embedKey: "ek2", virtualPath: "ezidx://n/2.md", collection: "n", modality: "text" as const, passage: "UNSAFE_DOC trigger" },
+      { docId: 3, embedKey: "ek3", virtualPath: "ezidx://n/3.md", collection: "n", modality: "text" as const, passage: "OTHER_DOC text" },
     ];
 
     const first = await rerankWithDecision(caller, {

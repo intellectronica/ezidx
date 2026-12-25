@@ -1,16 +1,16 @@
 {
-  "name": "@intellectronica/gsi",
+  "name": "ezidx",
   "version": "0.0.1",
-  "description": "Gemini Search Index — hybrid semantic, BM25, and metadata search CLI and local MCP server powered by Gemini",
+  "description": "Easy Index — hybrid semantic, BM25, and metadata search CLI and local MCP server powered by Gemini",
   "type": "module",
   "license": "MIT",
   "author": "Eleanor Berger",
   "repository": {
     "type": "git",
-    "url": "https://github.com/intellectronica/gsi.git"
+    "url": "https://github.com/intellectronica/ezidx.git"
   },
   "bin": {
-    "gsi": "./dist/cli.js"
+    "ezidx": "./dist/cli.js"
   },
   "exports": {
     ".": {

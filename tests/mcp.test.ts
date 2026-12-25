@@ -11,8 +11,8 @@ import { LocalSqliteAdapter } from "../src/storage/local-sqlite.ts";
 import { getIndexFingerprint } from "../src/storage/index.ts";
 
 describe("local MCP stdio server", () => {
-  it("handles initialize, tools/list, all read-only tools, and gsi:// resource read", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "gsi-mcp-"));
+  it("handles initialize, tools/list, all read-only tools, and ezidx:// resource read", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ezidx-mcp-"));
     const colDir = join(dir, "notes");
     const dbPath = join(dir, "index.sqlite");
     const cfgPath = join(dir, "config.yaml");
@@ -86,7 +86,7 @@ describe("local MCP stdio server", () => {
         capabilities: {},
         clientInfo: { name: "test-client", version: "1.0.0" },
       });
-      assert.ok((init.result as { serverInfo?: { name: string } })?.serverInfo?.name === "gsi");
+      assert.ok((init.result as { serverInfo?: { name: string } })?.serverInfo?.name === "ezidx");
       proc.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
 
       const listTools = await sendRpc(2, "tools/list");
@@ -105,14 +105,14 @@ describe("local MCP stdio server", () => {
       const hits = ((searchRes.result as { structuredContent: { results: Array<{ uri: string }> } })
         .structuredContent.results);
       assert.equal(hits.length, 1);
-      assert.equal(hits[0]?.uri, "gsi://notes/hello.md");
+      assert.equal(hits[0]?.uri, "ezidx://notes/hello.md");
 
       const metaRes = await sendRpc(5, "tools/call", { name: "metadata", arguments: {} });
       assert.ok(!((metaRes.result as { isError?: boolean })?.isError));
 
       const getRes = await sendRpc(6, "tools/call", {
         name: "get",
-        arguments: { path: "gsi://notes/hello.md:1:4" },
+        arguments: { path: "ezidx://notes/hello.md:1:4" },
       });
       assert.ok(JSON.stringify(getRes.result).includes("1: ---"));
 
@@ -123,7 +123,7 @@ describe("local MCP stdio server", () => {
       assert.ok(JSON.stringify(multiRes.result).includes("Hello MCP"));
 
       const resourceRes = await sendRpc(8, "resources/read", {
-        uri: "gsi://notes/hello.md",
+        uri: "ezidx://notes/hello.md",
       });
       assert.ok(JSON.stringify(resourceRes.result).includes("verifies stdio MCP retrieval"));
     } finally {

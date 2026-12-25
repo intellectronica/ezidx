@@ -29,14 +29,14 @@ describe("boundary-aware chunker and embed_key hashing", () => {
       strToU8("# Title One\n\nSame body."),
       "text/markdown",
       "md",
-      { frontmatter: "all", namespace_keys: ["gsi", "qmd"] },
+      { frontmatter: "all", namespace_keys: ["ezidx", "qmd"] },
     );
     const docB = extractMarkdownDocument(
       "a.md",
       strToU8("# Title Two\n\nSame body."),
       "text/markdown",
       "md",
-      { frontmatter: "all", namespace_keys: ["gsi", "qmd"] },
+      { frontmatter: "all", namespace_keys: ["ezidx", "qmd"] },
     );
     const chA = prepareDocumentChunks(docA, { embedModel: "gemini-embedding-2", dimensions: 1536, chunkTokens: 800, overlapTokens: 120 });
     const chB = prepareDocumentChunks(docB, { embedModel: "gemini-embedding-2", dimensions: 1536, chunkTokens: 800, overlapTokens: 120 });

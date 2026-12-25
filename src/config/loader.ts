@@ -1,11 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-import { GsiConfigSchema, type GsiConfig } from "./schema.ts";
+import { EzidxConfigSchema, type EzidxConfig } from "./schema.ts";
 import { expandHome, getDefaultDbPath, resolveConfigPath, resolveLocalPath } from "./paths.ts";
 
 export interface LoadedConfig {
-  config: GsiConfig;
+  config: EzidxConfig;
   configPath: string;
   exists: boolean;
   warnings: string[];
@@ -25,14 +25,14 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-export function getCorpusId(config: GsiConfig): string {
+export function getCorpusId(config: EzidxConfig): string {
   if (config.database.url) {
     return `turso:${config.database.url.replace(/\/+$/, "")}`;
   }
   return `sqlite:${resolveLocalPath(config.database.path)}`;
 }
 
-export function parseConfigObject(raw: unknown, configDir?: string): { config: GsiConfig; warnings: string[] } {
+export function parseConfigObject(raw: unknown, configDir?: string): { config: EzidxConfig; warnings: string[] } {
   const warnings: string[] = [];
   if (raw !== null && raw !== undefined && !isPlainObject(raw)) {
     throw new Error("Configuration root must be a YAML mapping (object).");
@@ -49,18 +49,18 @@ export function parseConfigObject(raw: unknown, configDir?: string): { config: G
       warnings.push(`Unknown top-level config key "${key}" (ignored).`);
     }
   }
-  const parsed = GsiConfigSchema.safeParse(input);
+  const parsed = EzidxConfigSchema.safeParse(input);
   if (!parsed.success) {
     const details = parsed.error.issues
       .map((issue) => `  - ${issue.path.join(".") || "(root)"}: ${issue.message}`)
       .join("\n");
-    throw new Error(`Invalid gsi configuration:\n${details}`);
+    throw new Error(`Invalid ezidx configuration:\n${details}`);
   }
   const config = parsed.data;
   if (rawUrl?.startsWith("turso://")) {
     if (rawDtype === "f16") {
       throw new Error(
-        'Invalid gsi configuration:\n  - gemini.embedding.dtype: TursoDB (turso://) requires embedding.dtype "f32" for native vector_distance_cos support.',
+        'Invalid ezidx configuration:\n  - gemini.embedding.dtype: TursoDB (turso://) requires embedding.dtype "f32" for native vector_distance_cos support.',
       );
     }
     if (rawDtype === undefined) {
@@ -128,8 +128,8 @@ export function writeRawConfigObject(configPath: string, data: Record<string, un
 
 export function buildStarterConfigYaml(): string {
   return [
-    "# gsi — Gemini Search Index configuration",
-    "# Docs: https://github.com/intellectronica/gsi",
+    "# ezidx — Easy Index configuration",
+    "# Docs: https://github.com/intellectronica/ezidx",
     "# Minimal config only needs `collections:`. Defaults use local SQLite, gemini-embedding-2 (1536d f16),",
     "# gemini-decision-2 reranking, and sparing gemini-helium bare-query expansion (off on MCP).",
     "",
@@ -169,7 +169,7 @@ export function buildStarterConfigYaml(): string {
 }
 
 export function resolveContextForPath(
-  config: GsiConfig,
+  config: EzidxConfig,
   collectionName: string,
   relPosixPath: string,
 ): string | undefined {
@@ -209,9 +209,9 @@ export function formatDisplayPath(absPath: string): string {
 }
 
 export function resolveCollectionFormats(
-  base: GsiConfig["indexing"]["formats"],
-  override?: GsiConfig["collections"][string]["formats"],
-): GsiConfig["indexing"]["formats"] {
+  base: EzidxConfig["indexing"]["formats"],
+  override?: EzidxConfig["collections"][string]["formats"],
+): EzidxConfig["indexing"]["formats"] {
   if (!override) return { ...base };
   const merged = { ...base };
   for (const key of Object.keys(base) as Array<keyof typeof base>) {
@@ -222,9 +222,9 @@ export function resolveCollectionFormats(
 }
 
 export function resolveCollectionMetadataConfig(
-  base: GsiConfig["indexing"]["metadata"],
-  override?: GsiConfig["collections"][string]["metadata"],
-): GsiConfig["indexing"]["metadata"] {
+  base: EzidxConfig["indexing"]["metadata"],
+  override?: EzidxConfig["collections"][string]["metadata"],
+): EzidxConfig["indexing"]["metadata"] {
   if (!override) return { ...base };
   return {
     frontmatter: override.frontmatter ?? base.frontmatter,

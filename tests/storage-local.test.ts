@@ -10,7 +10,7 @@ import { buildFts5Query, normalizeCjkForFts } from "../src/search/fts.ts";
 
 describe("local SQLite storage adapter", () => {
   it("initializes schema, enforces model/dimension fingerprint, supports FTS5 + CJK + Float16 vector search", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "gsi-sqlite-"));
+    const dir = mkdtempSync(join(tmpdir(), "ezidx-sqlite-"));
     const dbPath = join(dir, "index.sqlite");
     const db = await LocalSqliteAdapter.open(dbPath, { enableVectorCache: true });
 

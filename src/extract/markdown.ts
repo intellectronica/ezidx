@@ -190,7 +190,7 @@ export function extractMarkdownDocument(
     }
   }
 
-  // Merge configured namespace blocks (e.g. qmd.metadata / gsi.metadata) for drop-in migration.
+  // Merge configured namespace blocks (e.g. qmd.metadata / ezidx.metadata) for drop-in migration.
   const mergedFm: Record<string, unknown> =
     metaConfig.frontmatter === "all" ? { ...frontmatter } : {};
   for (const nsKey of metaConfig.namespace_keys) {

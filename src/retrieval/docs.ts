@@ -2,7 +2,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join, sep } from "node:path";
 import picomatch from "picomatch";
 import { resolveContextForPath } from "../config/loader.ts";
-import type { GsiConfig } from "../config/schema.ts";
+import type { EzidxConfig } from "../config/schema.ts";
 import { buildVirtualUri, isDocidRef, parseVirtualUri } from "../search/pipeline.ts";
 import type { StorageAdapter } from "../storage/types.ts";
 
@@ -33,13 +33,13 @@ export function parseLineSliceSuffix(raw: string): {
   fromLine?: number | undefined;
   lineCount?: number | undefined;
 } {
-  // Match trailing :from or :from:count without interfering with gsi://
+  // Match trailing :from or :from:count without interfering with ezidx://
   const m = /^(.*?):(\d+)(?::(\d+))?$/.exec(raw.trim());
   if (!m?.[1] || m[1].endsWith("://")) {
     return { target: raw.trim() };
   }
   const target = m[1];
-  if (target === "gsi" || target === "http" || target === "https") {
+  if (target === "ezidx" || target === "http" || target === "https") {
     return { target: raw.trim() };
   }
   const fromLine = Math.max(1, Number(m[2]));
@@ -65,7 +65,7 @@ function safeParseJsonObj(raw: string): Record<string, unknown> {
 }
 
 export function resolveSafeCollectionFilePath(
-  config: GsiConfig,
+  config: EzidxConfig,
   collection: string,
   relPath: string,
 ): string | null {
@@ -85,7 +85,7 @@ export function resolveSafeCollectionFilePath(
 }
 
 export async function getDocumentSlice(
-  config: GsiConfig,
+  config: EzidxConfig,
   storage: StorageAdapter,
   input: string,
   opts: {
@@ -199,7 +199,7 @@ export async function getDocumentSlice(
 }
 
 export async function multiGetDocuments(
-  config: GsiConfig,
+  config: EzidxConfig,
   storage: StorageAdapter,
   pattern: string,
   opts: {
@@ -287,7 +287,7 @@ export async function multiGetDocuments(
 }
 
 export function readBinaryResourceIfAllowed(
-  config: GsiConfig,
+  config: EzidxConfig,
   collection: string,
   relPath: string,
   maxBytes: number = 4 * 1024 * 1024,

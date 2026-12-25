@@ -1,6 +1,6 @@
 export {
-  createGsiMcpServer,
-  GSI_VERSION,
+  createEzidxMcpServer,
+  EZIDX_VERSION,
   runMcpStdioServer,
   type McpRuntimeContext,
 } from "./server.ts";

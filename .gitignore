@@ -6,7 +6,7 @@ dist/
 *.sqlite-*
 *.db
 *.db-*
-.gsi-cache/
+.ezidx-cache/
 .DS_Store
 *.tgz
 coverage/

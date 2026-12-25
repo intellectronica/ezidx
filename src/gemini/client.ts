@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import type { GsiConfig } from "../config/schema.ts";
+import type { EzidxConfig } from "../config/schema.ts";
 
 export interface GeminiClients {
   readonly apiKey: string;
@@ -14,7 +14,7 @@ export interface ResolvedGeminiApiKey {
 
 const ENV_REF_RE = /^\$\{([A-Z_][A-Z0-9_]*)\}$|^\$([A-Z_][A-Z0-9_]*)$/;
 
-export function resolveGeminiApiKeyWithSource(config: GsiConfig): ResolvedGeminiApiKey | undefined {
+export function resolveGeminiApiKeyWithSource(config: EzidxConfig): ResolvedGeminiApiKey | undefined {
   const configured = config.gemini.api_key?.trim();
   if (configured && configured.length > 0) {
     const match = ENV_REF_RE.exec(configured);
@@ -41,11 +41,11 @@ export function resolveGeminiApiKeyWithSource(config: GsiConfig): ResolvedGemini
   return undefined;
 }
 
-export function resolveGeminiApiKey(config: GsiConfig): string | undefined {
+export function resolveGeminiApiKey(config: EzidxConfig): string | undefined {
   return resolveGeminiApiKeyWithSource(config)?.apiKey;
 }
 
-export function createGeminiClients(config: GsiConfig): GeminiClients {
+export function createGeminiClients(config: EzidxConfig): GeminiClients {
   const apiKey = resolveGeminiApiKey(config);
   if (!apiKey) {
     throw new Error(

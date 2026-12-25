@@ -96,7 +96,7 @@ export interface MetadataIndexingConfig {
 
 export const MetadataIndexingSchema: z.ZodType<MetadataIndexingConfig> = z.object({
   frontmatter: z.enum(["all", "namespace", "none"]).default("all"),
-  namespace_keys: z.array(z.string().min(1)).default(["gsi", "qmd"]),
+  namespace_keys: z.array(z.string().min(1)).default(["ezidx", "qmd"]),
 });
 
 export interface CollectionConfig {
@@ -241,7 +241,7 @@ export interface McpConfig {
   allow_full_path: boolean;
 }
 
-export interface GsiConfig {
+export interface EzidxConfig {
   database: DatabaseConfig;
   gemini: GeminiConfig;
   indexing: IndexingConfig;
@@ -250,7 +250,7 @@ export interface GsiConfig {
   mcp: McpConfig;
 }
 
-export const GsiConfigSchema: z.ZodType<GsiConfig> = z.object({
+export const EzidxConfigSchema: z.ZodType<EzidxConfig> = z.object({
   database: DatabaseSchema.default({
     path: getDefaultDbPath(),
     read_only: false,
@@ -367,7 +367,7 @@ export const GsiConfigSchema: z.ZodType<GsiConfig> = z.object({
       }),
       metadata: MetadataIndexingSchema.default({
         frontmatter: "all",
-        namespace_keys: ["gsi", "qmd"],
+        namespace_keys: ["ezidx", "qmd"],
       }),
       ignore: z.array(z.string().min(1)).default([...DEFAULT_IGNORE_PATTERNS]),
     })
@@ -394,7 +394,7 @@ export const GsiConfigSchema: z.ZodType<GsiConfig> = z.object({
       },
       metadata: {
         frontmatter: "all",
-        namespace_keys: ["gsi", "qmd"],
+        namespace_keys: ["ezidx", "qmd"],
       },
       ignore: [...DEFAULT_IGNORE_PATTERNS],
     }),

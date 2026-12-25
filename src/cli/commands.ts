@@ -15,7 +15,7 @@ import { createGeminiClients, resolveGeminiApiKeyWithSource } from "../gemini/cl
 import { runCleanup } from "../index/cleanup.ts";
 import { embedPendingChunks } from "../index/embedder.ts";
 import { updateCollections } from "../index/updater.ts";
-import { runMcpStdioServer, GSI_VERSION } from "../mcp/server.ts";
+import { runMcpStdioServer, EZIDX_VERSION } from "../mcp/server.ts";
 import { listMetadataFacets } from "../metadata/facet.ts";
 import { parseFilterFlags, parseMatchExpression } from "../metadata/shorthand.ts";
 import { getDocumentSlice, multiGetDocuments } from "../retrieval/docs.ts";
@@ -31,12 +31,12 @@ import { getIndexFingerprint, inferTursoDialect, openStorage, resolveTursoAuthTo
 import { formatMetadataFacetsCli, formatSearchResponse, type OutputFormat } from "./formatters.ts";
 
 function printHelp(): void {
-  process.stdout.write(`gsi ${GSI_VERSION} — Gemini Search Index
+  process.stdout.write(`ezidx ${EZIDX_VERSION} — Easy Index
 
-Usage: gsi <command> [options]
+Usage: ezidx <command> [options]
 
 Setup & Collections:
-  init                           Create starter ~/.config/gsi/config.yaml
+  init                           Create starter ~/.config/ezidx/config.yaml
   collection <add|rm|list|rename|show>
   context <add|list|rm>          Manage collection & path-prefix contexts
 
@@ -52,7 +52,7 @@ Search & Retrieval:
                                  Offline BM25 + metadata search (empty query lists metadata matches)
   vsearch [query] [--image file] [--file file]
                                  Multimodal semantic vector search
-  similar <docid|gsi://path>     Offline nearest-neighbour similarity search
+  similar <docid|ezidx://path>     Offline nearest-neighbour similarity search
   query <text|structured>        Hybrid BM25 + vector + RRF + gemini-decision-2 reranking
                                  Supports multi-line intent:/lex:/vec:/hyde: fields
   get <ref>[:from[:count]]       Retrieve document or line slice (line-numbered by default)
@@ -66,14 +66,14 @@ Status, Diagnostics & MCP:
   mcp                            Run read-only local MCP server over stdio
 
 Global Options:
-  --config <path>                Override YAML config path (or $GSI_CONFIG)
+  --config <path>                Override YAML config path (or $EZIDX_CONFIG)
   -c, --collection <name>        Filter to collection(s) (repeatable)
   -f, --filter <expr|json>       Metadata filter shorthand or JSON AST (repeatable)
   -n, --limit <num>              Max results (default from config)
   --min-score <num>              Minimum score threshold [0..1]
   --format <cli|json|csv|md|xml|files>
   --json | --csv | --md | --xml | --files
-  --full-path                    Print on-disk paths instead of gsi:// URIs
+  --full-path                    Print on-disk paths instead of ezidx:// URIs
   --explain                      Show query plan, cache hits, token counts & est. USD
   --no-rerank                    Skip gemini-decision-2 reranking on query
   --no-expand                    Skip gemini-helium bare-query expansion on query
@@ -170,7 +170,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
   });
 
   if (values.version) {
-    process.stdout.write(`gsi ${GSI_VERSION}\n`);
+    process.stdout.write(`ezidx ${EZIDX_VERSION}\n`);
     return;
   }
 
@@ -201,7 +201,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
     const resolved = resolveGeminiApiKeyWithSource(loaded.config);
     if (!resolved) {
       process.stderr.write(
-        `Warning: No Gemini API key found. Set gemini.api_key in ${loaded.configPath} (literal key or "\${ENV_VAR}") or export ${loaded.config.gemini.api_key_env} before running \`gsi embed\` or \`gsi query\`.\n`,
+        `Warning: No Gemini API key found. Set gemini.api_key in ${loaded.configPath} (literal key or "\${ENV_VAR}") or export ${loaded.config.gemini.api_key_env} before running \`ezidx embed\` or \`ezidx query\`.\n`,
       );
     }
     process.stderr.write(
@@ -406,7 +406,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
 
       case "similar": {
         const target = positionals[1];
-        if (!target) throw new Error("Usage: gsi similar <docid|gsi://path>");
+        if (!target) throw new Error("Usage: ezidx similar <docid|ezidx://path>");
         const filter = parseFilterFlags(filterExprs);
         const res = await searchSimilar(searchServices, {
           target,
@@ -423,7 +423,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
 
       case "query": {
         const query = positionals.slice(1).join(" ").trim();
-        if (!query) throw new Error("Usage: gsi query <text|structured>");
+        if (!query) throw new Error("Usage: ezidx query <text|structured>");
         const filter = parseFilterFlags(filterExprs);
         const expandOpt = values.expand ? true : values["no-expand"] ? false : undefined;
         const res = await searchHybrid(searchServices, {
@@ -445,7 +445,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
 
       case "get": {
         const ref = positionals[1];
-        if (!ref) throw new Error("Usage: gsi get <docid|gsi://path>[:from[:count]]");
+        if (!ref) throw new Error("Usage: ezidx get <docid|ezidx://path>[:from[:count]]");
         const doc = await getDocumentSlice(config, storage, ref, {
           from: parseIntOpt(values.from, "--from"),
           lines: parseIntOpt(values.lines, "--lines"),
@@ -471,7 +471,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
 
       case "multi-get": {
         const pattern = positionals[1];
-        if (!pattern) throw new Error("Usage: gsi multi-get <glob|comma-list>");
+        if (!pattern) throw new Error("Usage: ezidx multi-get <glob|comma-list>");
         const res = await multiGetDocuments(config, storage, pattern, {
           collections: collections.length > 0 ? collections : undefined,
           lines: parseIntOpt(values.lines, "--lines"),
@@ -505,7 +505,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
             return;
           }
           if (rows.length === 0) {
-            process.stdout.write("No indexed documents yet. Run `gsi index`.\n");
+            process.stdout.write("No indexed documents yet. Run `ezidx index`.\n");
             return;
           }
           for (const r of rows) {
@@ -515,7 +515,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
           }
           return;
         }
-        const [col, ...rest] = target.replace(/^gsi:\/\//, "").split("/");
+        const [col, ...rest] = target.replace(/^ezidx:\/\//, "").split("/");
         const prefix = rest.join("/");
         const res = await searchLexical(searchServices, {
           query: "",
@@ -585,7 +585,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
         `);
         const usage = cacheDb.getUsageRollup();
         const statusObj = {
-          version: GSI_VERSION,
+          version: EZIDX_VERSION,
           configPath: loaded.configPath,
           database: {
             driver: storage.driver,
@@ -616,7 +616,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
         }
         process.stdout.write(
           [
-            `gsi ${GSI_VERSION}`,
+            `ezidx ${EZIDX_VERSION}`,
             `Config:   ${loaded.configPath}${loaded.exists ? "" : " (not created yet — using defaults)"}`,
             `Database: ${statusObj.database.driver} (${statusObj.database.target})`,
             `Models:   embed=${statusObj.models.embedding}`,
@@ -639,7 +639,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
       }
 
       default:
-        throw new Error(`Unknown command "${command}". Run \`gsi --help\` for usage.`);
+        throw new Error(`Unknown command "${command}". Run \`ezidx --help\` for usage.`);
     }
   } finally {
     cacheDb.close();
@@ -670,7 +670,7 @@ async function handleCollectionCommand(
       }
       const names = Object.keys(config.collections);
       if (names.length === 0) {
-        process.stdout.write("No collections configured. Run `gsi collection add <path> --name <name>`.\n");
+        process.stdout.write("No collections configured. Run `ezidx collection add <path> --name <name>`.\n");
         return;
       }
       for (const n of names) {
@@ -683,7 +683,7 @@ async function handleCollectionCommand(
       const targetPath = args[1];
       const name = typeof values.name === "string" ? values.name : undefined;
       if (!targetPath || !name) {
-        throw new Error("Usage: gsi collection add <path> --name <name> [--include glob] [--ignore glob]");
+        throw new Error("Usage: ezidx collection add <path> --name <name> [--include glob] [--ignore glob]");
       }
       if (!COLLECTION_NAME_RE.test(name)) {
         throw new Error(`Invalid collection name "${name}". Use letters, digits, _ or -.`);
@@ -715,7 +715,7 @@ async function handleCollectionCommand(
       const oldName = args[1];
       const newName = args[2];
       if (!oldName || !newName || !(oldName in cols)) {
-        throw new Error("Usage: gsi collection rename <old> <new>");
+        throw new Error("Usage: ezidx collection rename <old> <new>");
       }
       if (!COLLECTION_NAME_RE.test(newName)) {
         throw new Error(`Invalid collection name "${newName}".`);
@@ -763,7 +763,7 @@ async function handleContextCommand(configPath: string, args: readonly string[])
   if (sub === "add") {
     const target = args[1];
     const text = args.slice(2).join(" ").trim();
-    if (!target || !text) throw new Error('Usage: gsi context add <collection[/subpath]> "<description>"');
+    if (!target || !text) throw new Error('Usage: ezidx context add <collection[/subpath]> "<description>"');
     const [colName, ...rest] = target.split("/");
     if (!colName || !cols[colName]) throw new Error(`Collection "${colName ?? ""}" not found.`);
     const subPath = rest.join("/").replace(/^\/+/, "");
@@ -784,7 +784,7 @@ async function handleContextCommand(configPath: string, args: readonly string[])
   }
   if (sub === "rm" || sub === "remove") {
     const target = args[1];
-    if (!target) throw new Error("Usage: gsi context rm <collection[/subpath]>");
+    if (!target) throw new Error("Usage: ezidx context rm <collection[/subpath]>");
     const [colName, ...rest] = target.split("/");
     if (!colName || !cols[colName]) throw new Error(`Collection "${colName ?? ""}" not found.`);
     const subPath = rest.join("/").replace(/^\/+/, "");
@@ -818,9 +818,9 @@ async function handleDoctor(
   const hasF16 = typeof (globalThis as { Float16Array?: unknown }).Float16Array === "function";
   let issues = 0;
 
-  process.stdout.write(`gsi ${GSI_VERSION} doctor\n`);
+  process.stdout.write(`ezidx ${EZIDX_VERSION} doctor\n`);
   process.stdout.write(`  Runtime:      ${runtimeLabel} (native Float16Array: ${hasF16 ? "yes" : "fallback LUT"})\n`);
-  process.stdout.write(`  Config:       ${configPath} (${configExists ? "found" : "default — run `gsi init`"})\n`);
+  process.stdout.write(`  Config:       ${configPath} (${configExists ? "found" : "default — run `ezidx init`"})\n`);
 
   const resolvedKey = resolveGeminiApiKeyWithSource(config);
   if (resolvedKey) {

@@ -1,4 +1,4 @@
-import type { GsiConfig } from "../config/schema.ts";
+import type { EzidxConfig } from "../config/schema.ts";
 import { getCorpusId, resolveEnvSecret } from "../config/loader.ts";
 import { LocalSqliteAdapter } from "./local-sqlite.ts";
 import { TursoHttpAdapter } from "./turso-http.ts";
@@ -65,7 +65,7 @@ export interface ResolvedTursoAuthToken {
 const ENV_REF_RE = /^\$\{([A-Z_][A-Z0-9_]*)\}$|^\$([A-Z_][A-Z0-9_]*)$/;
 
 export function resolveTursoAuthTokenWithSource(
-  config: GsiConfig,
+  config: EzidxConfig,
 ): ResolvedTursoAuthToken | undefined {
   const configured = config.database.auth_token?.trim();
   if (configured && configured.length > 0) {
@@ -85,11 +85,11 @@ export function resolveTursoAuthTokenWithSource(
   return value ? { token: value, source: `env ${envName}` } : undefined;
 }
 
-export function resolveTursoAuthToken(config: GsiConfig): string | undefined {
+export function resolveTursoAuthToken(config: EzidxConfig): string | undefined {
   return resolveTursoAuthTokenWithSource(config)?.token;
 }
 
-export function getIndexFingerprint(config: GsiConfig): IndexFingerprint {
+export function getIndexFingerprint(config: EzidxConfig): IndexFingerprint {
   return {
     schemaVersion: SCHEMA_VERSION,
     embedModel: config.gemini.embedding.model,
@@ -99,7 +99,7 @@ export function getIndexFingerprint(config: GsiConfig): IndexFingerprint {
 }
 
 export async function openStorage(
-  config: GsiConfig,
+  config: EzidxConfig,
   options: {
     readOnly?: boolean | undefined;
     enableVectorCache?: boolean | undefined;

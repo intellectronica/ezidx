@@ -1,7 +1,7 @@
 export {
   COLLECTION_NAME_RE,
   DEFAULT_IGNORE_PATTERNS,
-  GsiConfigSchema,
+  EzidxConfigSchema,
   type CollectionConfig,
   type DatabaseConfig,
   type EmbeddingConfig,
@@ -10,7 +10,7 @@ export {
   type FormatsConfig,
   type FrontmatterMode,
   type GeminiConfig,
-  type GsiConfig,
+  type EzidxConfig,
   type IndexingConfig,
   type LlmConfig,
   type McpConfig,

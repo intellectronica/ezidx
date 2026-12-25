@@ -37,7 +37,7 @@ describe("metadata shorthand, JSON AST, SQL compiler, and faceting", () => {
   });
 
   it("enforces typed matching, missing-key semantics for ne/nin, and faceting counts", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "gsi-meta-"));
+    const dir = mkdtempSync(join(tmpdir(), "ezidx-meta-"));
     const db = await LocalSqliteAdapter.open(join(dir, "index.sqlite"));
     await db.initSchema({ schemaVersion: "1", embedModel: "gemini-embedding-2", embedDims: 4, vectorDtype: "f16" });
 

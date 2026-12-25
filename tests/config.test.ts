@@ -50,11 +50,11 @@ describe("config schema and loader", () => {
   it("resolves gemini.api_key from a literal key or an env-var reference", () => {
     const prevGemini = process.env.GEMINI_API_KEY;
     const prevGoogle = process.env.GOOGLE_API_KEY;
-    const prevCustom = process.env.CUSTOM_GSI_KEY;
+    const prevCustom = process.env.CUSTOM_EZIDX_KEY;
     try {
       process.env.GEMINI_API_KEY = "env-fallback-key";
       process.env.GOOGLE_API_KEY = "google-fallback-key";
-      delete process.env.CUSTOM_GSI_KEY;
+      delete process.env.CUSTOM_EZIDX_KEY;
 
       const literal = parseConfigObject({
         gemini: { api_key: "AIzaSyFakeTestKey123" },
@@ -66,39 +66,39 @@ describe("config schema and loader", () => {
       assert.equal(resolveGeminiApiKey(literal), "AIzaSyFakeTestKey123");
 
       const bracedRef = parseConfigObject({
-        gemini: { api_key: "${CUSTOM_GSI_KEY}" },
+        gemini: { api_key: "${CUSTOM_EZIDX_KEY}" },
       }).config;
       assert.equal(resolveGeminiApiKeyWithSource(bracedRef), undefined);
       assert.equal(resolveGeminiApiKey(bracedRef), undefined);
 
-      process.env.CUSTOM_GSI_KEY = "  custom-secret-value  ";
+      process.env.CUSTOM_EZIDX_KEY = "  custom-secret-value  ";
       assert.deepEqual(resolveGeminiApiKeyWithSource(bracedRef), {
         apiKey: "custom-secret-value",
-        source: "env CUSTOM_GSI_KEY (via gemini.api_key)",
+        source: "env CUSTOM_EZIDX_KEY (via gemini.api_key)",
       });
 
       const bareRef = parseConfigObject({
-        gemini: { api_key: "$CUSTOM_GSI_KEY" },
+        gemini: { api_key: "$CUSTOM_EZIDX_KEY" },
       }).config;
       assert.deepEqual(resolveGeminiApiKeyWithSource(bareRef), {
         apiKey: "custom-secret-value",
-        source: "env CUSTOM_GSI_KEY (via gemini.api_key)",
+        source: "env CUSTOM_EZIDX_KEY (via gemini.api_key)",
       });
 
       const envNameOnly = parseConfigObject({
-        gemini: { api_key_env: "CUSTOM_GSI_KEY" },
+        gemini: { api_key_env: "CUSTOM_EZIDX_KEY" },
       }).config;
       assert.deepEqual(resolveGeminiApiKeyWithSource(envNameOnly), {
         apiKey: "custom-secret-value",
-        source: "env CUSTOM_GSI_KEY",
+        source: "env CUSTOM_EZIDX_KEY",
       });
     } finally {
       if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
       else process.env.GEMINI_API_KEY = prevGemini;
       if (prevGoogle === undefined) delete process.env.GOOGLE_API_KEY;
       else process.env.GOOGLE_API_KEY = prevGoogle;
-      if (prevCustom === undefined) delete process.env.CUSTOM_GSI_KEY;
-      else process.env.CUSTOM_GSI_KEY = prevCustom;
+      if (prevCustom === undefined) delete process.env.CUSTOM_EZIDX_KEY;
+      else process.env.CUSTOM_EZIDX_KEY = prevCustom;
     }
   });
 
@@ -191,7 +191,7 @@ describe("config schema and loader", () => {
   });
 
   it("loads YAML from an explicit path and warns on unknown top-level keys", () => {
-    const dir = mkdtempSync(join(tmpdir(), "gsi-cfg-"));
+    const dir = mkdtempSync(join(tmpdir(), "ezidx-cfg-"));
     const cfgPath = join(dir, "config.yaml");
     writeFileSync(cfgPath, "extra_key: 1\ncollections:\n  docs:\n    path: ./sub\n", "utf8");
     const loaded = loadConfig(cfgPath);

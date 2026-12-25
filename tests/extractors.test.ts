@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { strToU8, zipSync } from "fflate";
 import { PDFDocument, StandardFonts } from "@cantoo/pdf-lib";
 import { extractFile } from "../src/extract/index.ts";
-import { GsiConfigSchema } from "../src/config/schema.ts";
+import { EzidxConfigSchema } from "../src/config/schema.ts";
 
-const defaults = GsiConfigSchema.parse({});
+const defaults = EzidxConfigSchema.parse({});
 const baseOpts = {
   formats: { ...defaults.indexing.formats, code: true },
   metadata: defaults.indexing.metadata,
@@ -68,7 +68,7 @@ qmd:
     priority: 5
 ---
 
-# GSI Spec
+# Easy Index Spec
 
 Discussing [[Factory Supplies|FS]] and #typescript #architecture #ff00aa.
 
@@ -78,7 +78,7 @@ Discussing [[Factory Supplies|FS]] and #typescript #architecture #ff00aa.
 `;
     const doc = await extractFile("spec.md", strToU8(md), baseOpts);
     assert.ok(doc);
-    assert.equal(doc.title, "GSI Spec");
+    assert.equal(doc.title, "Easy Index Spec");
     assert.deepEqual(doc.aliases, ["Search Spec"]);
     assert.equal(doc.frontmatter?.Up, "Master Project");
     assert.equal(doc.frontmatter?.priority, 5);

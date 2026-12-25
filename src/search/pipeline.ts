@@ -1,5 +1,5 @@
 import { resolveContextForPath } from "../config/loader.ts";
-import type { GsiConfig } from "../config/schema.ts";
+import type { EzidxConfig } from "../config/schema.ts";
 import type { GeminiClients } from "../gemini/client.ts";
 import {
   createSdkDecisionCaller,
@@ -78,7 +78,7 @@ export interface SearchResponse {
 }
 
 export interface SearchServices {
-  config: GsiConfig;
+  config: EzidxConfig;
   storage: StorageAdapter;
   cacheDb?: CacheDb | undefined;
   getGeminiClients: () => GeminiClients;
@@ -107,7 +107,7 @@ export function buildVirtualUri(collection: string, relPath: string): string {
     .split("/")
     .map((s) => encodeURIComponent(s))
     .join("/");
-  return `gsi://${collection}/${encoded}`;
+  return `ezidx://${collection}/${encoded}`;
 }
 
 export function isDocidRef(input: string): string | null {
@@ -119,7 +119,7 @@ export function isDocidRef(input: string): string | null {
 }
 
 export function parseVirtualUri(input: string): { collection: string; path: string } | null {
-  const m = /^gsi:\/\/([^/]+)\/(.+)$/.exec(input.trim());
+  const m = /^ezidx:\/\/([^/]+)\/(.+)$/.exec(input.trim());
   if (!m?.[1] || !m[2]) return null;
   return {
     collection: m[1],
@@ -355,7 +355,7 @@ export async function searchVector(
   const pendingEmbeds = await countPendingEmbeds(services.storage);
   const warnings: string[] = [];
   if (pendingEmbeds > 0) {
-    warnings.push(`${pendingEmbeds} chunk(s) pending embedding — run \`gsi embed\`.`);
+    warnings.push(`${pendingEmbeds} chunk(s) pending embedding — run \`ezidx embed\`.`);
   }
 
   const clients = services.getGeminiClients();
@@ -481,7 +481,7 @@ export async function searchSimilar(
     [targetDoc.id],
   );
   if (embRows.length === 0) {
-    throw new Error(`Document "${opts.target}" has no embeddings yet — run \`gsi embed\`.`);
+    throw new Error(`Document "${opts.target}" has no embeddings yet — run \`ezidx embed\`.`);
   }
 
   const dtype = services.config.gemini.embedding.dtype;
@@ -643,7 +643,7 @@ export async function searchHybrid(
   const pendingEmbeds = await countPendingEmbeds(services.storage);
   const warnings: string[] = [];
   if (pendingEmbeds > 0) {
-    warnings.push(`${pendingEmbeds} chunk(s) pending embedding — run \`gsi embed\`.`);
+    warnings.push(`${pendingEmbeds} chunk(s) pending embedding — run \`ezidx embed\`.`);
   }
 
   let intent = opts.intent;
