@@ -27,27 +27,7 @@ describe("config schema and loader", () => {
     assert.equal(config.collections.notes?.path, join(expandHome("~"), "notes"));
   });
 
-  it("rejects literal Gemini API keys and Turso JWTs in *_env fields", () => {
-    assert.throws(
-      () =>
-        parseConfigObject({
-          gemini: { api_key_env: "AIzaSyFakeExampleKeyForValidationTest123" },
-        }),
-      /Use gemini\.api_key for a literal key, or set gemini\.api_key_env/,
-    );
-    assert.throws(
-      () =>
-        parseConfigObject({
-          database: {
-            url: "libsql://example.turso.io",
-            auth_token_env: "eyJhbGciOiJFZERTQSJ9.payload.sig",
-          },
-        }),
-      /Use database\.auth_token for a literal token, or set database\.auth_token_env/,
-    );
-  });
-
-  it("resolves gemini.api_key from a literal key or an env-var reference", () => {
+  it("resolves gemini.api_key from a literal key, env-var reference, or default env fallback", () => {
     const prevGemini = process.env.GEMINI_API_KEY;
     const prevGoogle = process.env.GOOGLE_API_KEY;
     const prevCustom = process.env.CUSTOM_EZIDX_KEY;
@@ -85,12 +65,16 @@ describe("config schema and loader", () => {
         source: "env CUSTOM_EZIDX_KEY (via gemini.api_key)",
       });
 
-      const envNameOnly = parseConfigObject({
-        gemini: { api_key_env: "CUSTOM_EZIDX_KEY" },
-      }).config;
-      assert.deepEqual(resolveGeminiApiKeyWithSource(envNameOnly), {
-        apiKey: "custom-secret-value",
-        source: "env CUSTOM_EZIDX_KEY",
+      const omitted = parseConfigObject({}).config;
+      assert.deepEqual(resolveGeminiApiKeyWithSource(omitted), {
+        apiKey: "env-fallback-key",
+        source: "env GEMINI_API_KEY",
+      });
+
+      delete process.env.GEMINI_API_KEY;
+      assert.deepEqual(resolveGeminiApiKeyWithSource(omitted), {
+        apiKey: "google-fallback-key",
+        source: "env GOOGLE_API_KEY",
       });
     } finally {
       if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
@@ -102,7 +86,7 @@ describe("config schema and loader", () => {
     }
   });
 
-  it("resolves database.auth_token from a literal token or an env-var reference", () => {
+  it("resolves database.auth_token from a literal token, env-var reference, or default env fallback", () => {
     const prevTurso = process.env.TURSO_AUTH_TOKEN;
     const prevCustom = process.env.CUSTOM_TURSO_TOKEN;
     try {
@@ -145,17 +129,6 @@ describe("config schema and loader", () => {
       assert.deepEqual(resolveTursoAuthTokenWithSource(bareRef), {
         token: "custom-turso-secret",
         source: "env CUSTOM_TURSO_TOKEN (via database.auth_token)",
-      });
-
-      const envNameOnly = parseConfigObject({
-        database: {
-          url: "turso://example.turso.io",
-          auth_token_env: "CUSTOM_TURSO_TOKEN",
-        },
-      }).config;
-      assert.deepEqual(resolveTursoAuthTokenWithSource(envNameOnly), {
-        token: "custom-turso-secret",
-        source: "env CUSTOM_TURSO_TOKEN",
       });
 
       const defaultEnv = parseConfigObject({

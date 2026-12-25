@@ -137,15 +137,11 @@ export function buildStarterConfigYaml(): string {
     `  path: ${getDefaultDbPath()}`,
     "  # Or connect to remote hosted Turso (turso:// for TursoDB with dtype: f32, or libsql:// for legacy libSQL):",
     "  # url: turso://your-db.turso.io",
-    "  # auth_token_env: TURSO_AUTH_TOKEN",
-    '  # Or set auth_token directly (literal token or ${ENV_VAR} / $ENV_VAR reference):',
-    '  # auth_token: "${TURSO_AUTH_TOKEN}"',
+    '  # auth_token: "${TURSO_AUTH_TOKEN}"  # Or a literal token (defaults to $TURSO_AUTH_TOKEN if omitted)',
     "  # read_only: false",
     "",
     "gemini:",
-    "  api_key_env: GEMINI_API_KEY",
-    "  # Or set directly (hardcoded or ${ENV_VAR} reference):",
-    "  # api_key: \"${GEMINI_API_KEY}\"",
+    '  api_key: "${GEMINI_API_KEY}"  # Or a literal key (defaults to $GEMINI_API_KEY / $GOOGLE_API_KEY if omitted)',
     "  embedding:",
     "    model: gemini-embedding-2",
     "    dimensions: 1536",
@@ -191,12 +187,36 @@ export function resolveContextForPath(
   return parts.length > 0 ? parts.join("\n\n") : undefined;
 }
 
-export function resolveEnvSecret(envVarName: string, fallbackEnvVar?: string): string | undefined {
-  const primary = process.env[envVarName];
-  if (primary && primary.trim().length > 0) return primary.trim();
-  if (fallbackEnvVar) {
-    const fallback = process.env[fallbackEnvVar];
-    if (fallback && fallback.trim().length > 0) return fallback.trim();
+export interface ResolvedSecret {
+  readonly value: string;
+  readonly source: string;
+}
+
+const ENV_REF_RE = /^\$\{([A-Z_][A-Z0-9_]*)\}$|^\$([A-Z_][A-Z0-9_]*)$/;
+
+export function resolveSecretValue(
+  configured: string | undefined,
+  fieldPath: string,
+  fallbackEnvVars: readonly string[],
+): ResolvedSecret | undefined {
+  const trimmed = configured?.trim();
+  if (trimmed && trimmed.length > 0) {
+    const match = ENV_REF_RE.exec(trimmed);
+    if (match) {
+      const varName = match[1] ?? match[2]!;
+      const envVal = process.env[varName]?.trim();
+      return envVal && envVal.length > 0
+        ? { value: envVal, source: `env ${varName} (via ${fieldPath})` }
+        : undefined;
+    }
+    return { value: trimmed, source: `config.yaml (${fieldPath})` };
+  }
+
+  for (const envName of fallbackEnvVars) {
+    const envVal = process.env[envName]?.trim();
+    if (envVal && envVal.length > 0) {
+      return { value: envVal, source: `env ${envName}` };
+    }
   }
   return undefined;
 }

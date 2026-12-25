@@ -16,39 +16,6 @@ export const DEFAULT_IGNORE_PATTERNS: readonly string[] = [
   "**/build/**",
 ];
 
-const ENV_VAR_NAME_RE = /^[A-Z_][A-Z0-9_]*$/;
-
-function envVarNameSchema(fieldLabel: string): z.ZodString {
-  return z.string().superRefine((val, ctx) => {
-    if (val.startsWith("AIza")) {
-      ctx.addIssue({
-        code: "custom",
-        message:
-          fieldLabel === "gemini.api_key_env"
-            ? `Use gemini.api_key for a literal key, or set ${fieldLabel} to an environment variable name (e.g. GEMINI_API_KEY).`
-            : `${fieldLabel} must be an environment variable name (e.g. GEMINI_API_KEY), never a literal Gemini API key.`,
-      });
-      return;
-    }
-    if (val.startsWith("eyJ") && val.includes(".")) {
-      ctx.addIssue({
-        code: "custom",
-        message:
-          fieldLabel === "database.auth_token_env"
-            ? `Use database.auth_token for a literal token, or set ${fieldLabel} to an environment variable name (e.g. TURSO_AUTH_TOKEN).`
-            : `${fieldLabel} must be an environment variable name (e.g. TURSO_AUTH_TOKEN), never a literal JWT token.`,
-      });
-      return;
-    }
-    if (!ENV_VAR_NAME_RE.test(val)) {
-      ctx.addIssue({
-        code: "custom",
-        message: `${fieldLabel} must be a valid uppercase environment variable name (matching ^[A-Z_][A-Z0-9_]*$), got "${val}".`,
-      });
-    }
-  });
-}
-
 export const FormatsSchema: z.ZodType<FormatsConfig> = z.object({
   markdown: z.boolean().default(true),
   text: z.boolean().default(true),
@@ -149,7 +116,6 @@ export interface DatabaseConfig {
   path: string;
   url?: string | undefined;
   auth_token?: string | undefined;
-  auth_token_env?: string | undefined;
   read_only: boolean;
 }
 
@@ -158,7 +124,6 @@ export const DatabaseSchema: z.ZodType<DatabaseConfig> = z
     path: z.string().min(1).default(getDefaultDbPath()),
     url: z.string().min(1).optional(),
     auth_token: z.string().min(1).optional(),
-    auth_token_env: envVarNameSchema("database.auth_token_env").optional(),
     read_only: z.boolean().default(false),
   })
   .superRefine((db, ctx) => {
@@ -201,7 +166,6 @@ export interface LlmConfig {
 
 export interface GeminiConfig {
   api_key?: string | undefined;
-  api_key_env: string;
   timeout_ms: number;
   max_retries: number;
   embedding: EmbeddingConfig;
@@ -258,7 +222,6 @@ export const EzidxConfigSchema: z.ZodType<EzidxConfig> = z.object({
   gemini: z
     .object({
       api_key: z.string().min(1).optional(),
-      api_key_env: envVarNameSchema("gemini.api_key_env").default("GEMINI_API_KEY"),
       timeout_ms: z.number().int().positive().max(300_000).default(30_000),
       max_retries: z.number().int().min(0).max(10).default(3),
       embedding: z
@@ -316,7 +279,6 @@ export const EzidxConfigSchema: z.ZodType<EzidxConfig> = z.object({
         }),
     })
     .default({
-      api_key_env: "GEMINI_API_KEY",
       timeout_ms: 30_000,
       max_retries: 3,
       embedding: {

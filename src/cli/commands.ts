@@ -201,7 +201,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
     const resolved = resolveGeminiApiKeyWithSource(loaded.config);
     if (!resolved) {
       process.stderr.write(
-        `Warning: No Gemini API key found. Set gemini.api_key in ${loaded.configPath} (literal key or "\${ENV_VAR}") or export ${loaded.config.gemini.api_key_env} before running \`ezidx embed\` or \`ezidx query\`.\n`,
+        `Warning: No Gemini API key found. Set gemini.api_key in ${loaded.configPath} (literal key or "\${GEMINI_API_KEY}") or export GEMINI_API_KEY before running \`ezidx embed\` or \`ezidx query\`.\n`,
       );
     }
     process.stderr.write(
@@ -850,7 +850,7 @@ async function handleDoctor(
   } else {
     issues += 1;
     process.stdout.write(
-      `  Gemini key:   MISSING (set gemini.api_key in config or export ${config.gemini.api_key_env})\n`,
+      `  Gemini key:   MISSING (set gemini.api_key in config or export GEMINI_API_KEY)\n`,
     );
   }
 

@@ -1,5 +1,5 @@
 import type { EzidxConfig } from "../config/schema.ts";
-import { getCorpusId, resolveEnvSecret } from "../config/loader.ts";
+import { getCorpusId, resolveSecretValue } from "../config/loader.ts";
 import { LocalSqliteAdapter } from "./local-sqlite.ts";
 import { TursoHttpAdapter } from "./turso-http.ts";
 import { SCHEMA_VERSION } from "./schema.ts";
@@ -62,27 +62,13 @@ export interface ResolvedTursoAuthToken {
   readonly source: string;
 }
 
-const ENV_REF_RE = /^\$\{([A-Z_][A-Z0-9_]*)\}$|^\$([A-Z_][A-Z0-9_]*)$/;
-
 export function resolveTursoAuthTokenWithSource(
   config: EzidxConfig,
 ): ResolvedTursoAuthToken | undefined {
-  const configured = config.database.auth_token?.trim();
-  if (configured && configured.length > 0) {
-    const match = ENV_REF_RE.exec(configured);
-    if (match) {
-      const varName = match[1] ?? match[2]!;
-      const value = process.env[varName]?.trim();
-      return value && value.length > 0
-        ? { token: value, source: `env ${varName} (via database.auth_token)` }
-        : undefined;
-    }
-    return { token: configured, source: "config.yaml (database.auth_token)" };
-  }
-
-  const envName = config.database.auth_token_env ?? "TURSO_AUTH_TOKEN";
-  const value = resolveEnvSecret(envName);
-  return value ? { token: value, source: `env ${envName}` } : undefined;
+  const resolved = resolveSecretValue(config.database.auth_token, "database.auth_token", [
+    "TURSO_AUTH_TOKEN",
+  ]);
+  return resolved ? { token: resolved.value, source: resolved.source } : undefined;
 }
 
 export function resolveTursoAuthToken(config: EzidxConfig): string | undefined {

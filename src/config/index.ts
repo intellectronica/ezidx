@@ -33,9 +33,10 @@ export {
   parseConfigObject,
   readRawConfigObject,
   resolveContextForPath,
-  resolveEnvSecret,
+  resolveSecretValue,
   writeRawConfigObject,
   type LoadedConfig,
+  type ResolvedSecret,
 } from "./loader.ts";
 export {
   expandHome,

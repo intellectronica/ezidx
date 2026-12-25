@@ -40,9 +40,7 @@ Override via `--config <path>` or `$EZIDX_CONFIG`. A minimal config requires onl
 
 ```yaml
 gemini:
-  api_key_env: GEMINI_API_KEY         # Env var name (falls back to GOOGLE_API_KEY)
-  # Or set api_key directly (hardcoded key or ${ENV_VAR} / $ENV_VAR reference):
-  # api_key: "${GEMINI_API_KEY}"
+  api_key: "${GEMINI_API_KEY}"        # Or a literal key; defaults to $GEMINI_API_KEY / $GOOGLE_API_KEY if omitted
 
 collections:
   notes:
@@ -56,17 +54,15 @@ To use **remote hosted Turso** instead of a local SQLite file (use `turso://` fo
 ```yaml
 database:
   url: turso://your-db.turso.io
-  auth_token_env: TURSO_AUTH_TOKEN   # Env var name (or use auth_token below)
-  # Or set auth_token directly (hardcoded token or ${ENV_VAR} / $ENV_VAR reference):
-  # auth_token: "${TURSO_AUTH_TOKEN}"
-  read_only: false                   # set true on secondary reader machines
+  auth_token: "${TURSO_AUTH_TOKEN}"   # Or a literal token; defaults to $TURSO_AUTH_TOKEN if omitted
+  read_only: false                    # set true on secondary reader machines
 
 collections:
   notes:
     path: ~/notes
 ```
 
-> **Security & Privacy:** `gemini.api_key` and `database.auth_token` accept either a literal secret or an env-var reference (`"${VAR}"` / `"$VAR"`); avoid committing YAML configs that contain hardcoded keys or tokens. `ezidx` continues to reject literal `AIza...` keys or JWT tokens in `*_env` fields. Use a **Paid Tier** Gemini API key for private notes and documents, as Free Tier inputs may be used by Google to improve its products.
+> **Security & Privacy:** `gemini.api_key` and `database.auth_token` accept either an environment variable reference (`"${VAR}"` / `"$VAR"`) or a literal secret; avoid committing YAML configs that contain hardcoded keys or tokens. Use a **Paid Tier** Gemini API key for private notes and documents, as Free Tier inputs may be used by Google to improve its products.
 
 ---
 
